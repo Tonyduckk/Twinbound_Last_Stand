@@ -1,0 +1,13 @@
+{
+  "name": "comp4021-project-skeleton",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node game_server.js"
+  },
+  "dependencies": {
+    "argon2": "^0.44.0",
+    "express": "^5.2.1",
+    "express-session": "^1.19.0"
+  }
+}
