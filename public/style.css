@@ -89,3 +89,140 @@ form button {
     width: 50%;
     min-width: 400px;
 }
+
+/* Match room layout */
+
+#game-room-content-page {
+    height: auto;
+    min-height: 100%;
+}
+
+.match-room-shell {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 32px 20px;
+}
+
+.match-room-shell .title {
+    margin: 0;
+    padding: 0;
+    font-size: clamp(32px, 7vw, 48px);
+}
+
+.match-room-greeting {
+    margin: 16px 0 24px;
+    text-align: center;
+}
+
+#match-room-panel {
+    padding: 24px;
+    border: 1px solid #d9d9d9;
+    border-radius: 12px;
+    background: #fafafa;
+}
+
+#room-entry {
+    display: grid;
+    gap: 16px;
+}
+
+#room-entry h2, #room-lobby h2 {
+    margin: 0;
+}
+
+.match-room-shell button {
+    padding: 12px 18px;
+    font-size: 1rem;
+}
+
+.match-room-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+#character-select {
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #aaa;
+    border-radius: 4px;
+    font-size: 1rem;
+}
+
+#room-list, #room-players {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#room-players {
+    margin: 20px 0;
+}
+
+#room-list li, #room-players li {
+    padding: 12px 0;
+    border-bottom: 1px solid #ddd;
+    overflow-wrap: anywhere;
+}
+
+#room-list .room-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+#room-lobby label {
+    display: block;
+    margin-bottom: 8px;
+}
+
+#character-select {
+    width: 100%;
+    margin-bottom: 20px;
+}
+
+#room-message {
+    margin: 16px 0 0;
+    overflow-wrap: anywhere;
+}
+
+.match-room-signout {
+    margin: 20px 0 0;
+    text-align: center;
+}
+
+#match-game-page {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    height: 100%;
+    gap: 8px;
+    padding: 12px;
+}
+
+#return-to-rooms-button {
+    padding: 8px 12px;
+    font-size: 1rem;
+}
+
+#match-game-frame {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+}
+
+@media (max-width: 480px) {
+    #match-room-panel {
+        padding: 16px;
+    }
+
+    .match-room-actions {
+        flex-direction: column;
+    }
+}

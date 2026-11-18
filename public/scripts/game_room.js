@@ -134,7 +134,8 @@ const GameRoom = (function() {
 
                     // Show the content page
                     $("#game-room-signin-page").hide();
-                    window.location.replace("/game/");
+                    $("#game-room-content-page").show();
+                    MatchRoom.connect();
                 })
                 .catch((err) => {
                     $("#signin-message").text(err);
@@ -159,6 +160,7 @@ const GameRoom = (function() {
 
                     // Clear the user information
                     user = null;
+                    MatchRoom.disconnect();
 
                     // Show the start page
                     $("#game-room-content-page").hide();
@@ -196,8 +198,9 @@ const GameRoom = (function() {
                 $("#game-room-user-name").text(user.name);
 
                 // Show the content page
-                $("#game-room-start-page").hide();
-                window.location.replace("/game/");
+                $("#game-room-start-page, #game-room-signin-page, #game-room-register-page").hide();
+                $("#game-room-content-page").show();
+                MatchRoom.connect();
             })
             .catch((err) => {
                 console.log(err);

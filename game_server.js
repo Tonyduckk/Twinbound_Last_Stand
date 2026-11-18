@@ -5,9 +5,14 @@ const argon2 = require("argon2");
 const fs = require("fs");
 const path = require("path");
 const session = require("express-session");
+const { createServer } = require("node:http");
+const { Server } = require("socket.io");
+const registerMatchRooms = require("./match_rooms");
 
 // Create the Express app
 const app = express();
+const httpServer = createServer(app);
+const io = new Server(httpServer);
 
 const usersFile = path.join(__dirname, "data", "users.json");
 
@@ -23,6 +28,26 @@ const gameSession = session({
     cookie: { maxAge: 300000 }
 });
 app.use(gameSession);
+io.engine.use(gameSession);
+
+io.use((socket, next) => {
+    const user = socket.request.session?.user;
+    if (!user) return next(new Error("Please sign in to view rooms."));
+
+    socket.data.user = user;
+    socket.join(`session:${socket.request.sessionID}`);
+    socket.use((_event, allow) => {
+        socket.request.session.reload((error) => {
+            if (error || socket.request.session.user?.username !== user.username) {
+                socket.disconnect(true);
+                return;
+            }
+            allow();
+        });
+    });
+    next();
+});
+registerMatchRooms(io);
 
 // Only signed-in users can open the Lab 3 game and its assets.
 app.use("/game", (req, res, next) => {
@@ -167,25 +192,17 @@ app.get("/validate", (req, res) => {
 
 // Handle the /signout endpoint
 app.get("/signout", (req, res) => {
-
-    //
-    // Deleting req.session.user
-    //
-
-    // Delete the session information
-    if (req.session.user) {
-        delete req.session.user;
-    }
-
-    //
-    // Sending a success response
-    //
-
-    res.json({ success: true });
+    const sessionId = req.sessionID;
+    req.session.destroy((error) => {
+        if (error) return res.status(500).json({ error: "Unable to sign out." });
+        res.clearCookie("connect.sid");
+        io.in(`session:${sessionId}`).disconnectSockets();
+        res.json({ success: true });
+    });
 });
 
 // Use a web server to listen at port 8000
 const port = process.env.PORT || 8000;
-app.listen(port, () => {
+httpServer.listen(port, () => {
     console.log(`The game server has started at http://localhost:${port}`);
 });
