@@ -4,7 +4,7 @@ $(function() {
         .then((res) => res.json())
         .then((json) => {
             if (json.error) {
-                window.location.replace("/");
+                window.top.location.replace("/");
                 return;
             }
             $("#project-user-name").text(json.user.name);
@@ -23,7 +23,7 @@ $(function() {
                     $("#project-message").text(json.error);
                     return;
                 }
-                window.location.replace("/");
+                window.top.location.replace("/");
             })
             .catch(() => $("#project-message").text("Unable to sign out. Please try again."));
     });

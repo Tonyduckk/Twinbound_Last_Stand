@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>The Game Room</title>
     <script src="scripts/jquery.min.js"></script>
     <link href="style.css" rel="stylesheet">
@@ -61,31 +63,72 @@
 
         <!-- The game room content page -->
         <div id="game-room-content-page" style="display: none">
-            <div class="row">
-                <div class="col">
-                    <div class="title">
-                        Hello
-                        <span id="game-room-user-avatar">avatar</span>
-                        <span id="game-room-user-name">name</span>!
+            <div class="match-room-shell">
+                <h1 class="title">Match Room</h1>
+
+                <p class="match-room-greeting">
+                    Hello
+                    <span id="game-room-user-avatar">avatar</span>
+                    <span id="game-room-user-name">name</span>!
+                </p>
+
+                <div id="match-room-panel">
+                    <!-- Show room entry controls before joining a room -->
+                    <div id="room-entry">
+                        <button id="create-room-button" type="button" disabled>
+                            Create Room
+                        </button>
+                        <h2>Rooms</h2>
+                        <ul id="room-list" aria-label="Match rooms"></ul>
                     </div>
-                    <div class="row">
-                        <form id="signout-form" class="col">
-                            <div class="row"><button id="signout-button" type="submit">Sign Out</button></div>
-                        </form>
+
+                    <!-- Show the lobby after creating or joining a room -->
+                    <div id="room-lobby" style="display: none">
+                        <h2>Room Code: <span id="room-code"></span></h2>
+
+                        <ul id="room-players" aria-label="Players in this room">
+                            <li>Waiting for players (0/2)</li>
+                        </ul>
+
+                        <label for="character-select">Choose your character</label>
+                        <select id="character-select">
+                            <option value="melee">character1</option>
+                            <option value="cone">character2</option>
+                            <option value="laser">character3</option>
+                        </select>
+
+                        <div class="match-room-actions">
+                            <button id="ready-button" type="button">Ready</button>
+                            <button id="leave-room-button" type="button">Leave Room</button>
+                        </div>
                     </div>
+
+                    <p id="room-message" class="message" role="status" aria-live="polite"></p>
                 </div>
+
+                <form id="signout-form" class="match-room-signout">
+                    <button id="signout-button" type="submit">Sign Out</button>
+                </form>
             </div>
+        </div>
+
+        <div id="match-game-page" style="display: none">
+            <button id="return-to-rooms-button" type="button">Return to Rooms</button>
+            <iframe id="match-game-frame" title="Game"></iframe>
         </div>
 
     </div>
 
     <!-- JavaScript files for the game room -->
+    <script src="/socket.io/socket.io.js"></script>
     <script src="scripts/avatar.js"></script>
+    <script src="scripts/match_room.js"></script>
     <script src="scripts/game_room.js"></script>
 
     <!-- Initialize the game room -->
     <script>
     $(function() {
+        MatchRoom.init();
         // Initialize the game room functionalities
         GameRoom.init();
 
