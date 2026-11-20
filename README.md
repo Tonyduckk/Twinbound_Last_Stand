@@ -1,6 +1,6 @@
 # COMP4021 Project Skeleton
 
-以 Lab 5 作為註冊／登入入口，登入後先顯示 Match Room，遊戲頁為 Lab 3 完成版 Gem Rush。
+以 Lab 5 作為註冊／登入入口，登入後進入 Match Room，再開啟 HW6e 的多人版 Gem Rush。
 
 ## 啟動
 
@@ -11,23 +11,24 @@ npm start
 ```
 
 瀏覽 http://localhost:8000，先 Register 建立帳號，再 Sign In 進入 Match Room。
-登入後可在即時房間列表建立或點擊加入房間，每房最多兩個不同帳號。兩人都按 Ready 後會自動進入現有 Gem Rush 畫面。
-房間和 Ready 狀態透過 Socket.IO 同步。Gem Rush 仍各自在瀏覽器執行。
-登入後仍可開啟 http://localhost:8000/game/ 遊玩原有 Gem Rush。
+登入後可在即時房間列表建立或點擊加入房間，每房最多兩個不同帳號。可在同一瀏覽器開兩個新分頁，各自登入一個帳號。
+兩人都按 Ready 後會進入遊戲畫面。等兩邊都載入完成，伺服器便會開始同一局並同步世界狀態。
+登入後可開啟 http://localhost:8000/game/ 遊玩原有單人版 Gem Rush。
 `data/users.json` 初始為空，與 labs 的帳號資料獨立。
 可用環境變數 `PORT` 更改連接埠。
 
 ## 結構及修改
 
 - `game_server.js`：沿用 Lab 5 的 Express、Argon2、session 和四個登入相關 API；新增 `/game/` 登入檢查，檔案路徑改為相對於 server 檔案。
-- `match_rooms.js`：參考 Lab 6 的 Socket.IO 事件管理房間列表、加入、離開和 Ready 狀態。
+- `match_rooms.js`：透過 Socket.IO 管理房間、Ready 狀態和每局遊戲的開始及結束。
+- `multiplayer_match.js`：沿用 HW6e 的寶石拾取、怪物、範圍技能和 20 秒計時，每房各自計算狀態。
 - `public/`：登入及 session 驗證成功後顯示 Match Room，並連線接收房間狀態。jQuery 使用 Lab 3 的本地版本。
-- `game/`：複製 `labs/lab3/gem_rush_completed/` 的完整遊戲、圖片、音效及模組；只在 HTML 加入工具列和 `game_session.js`，遊戲邏輯不變。
-- `game/game_session.js`：顯示登入姓名、登出、重新載入以重玩。
+- `game/multiplayer.html`：使用 HW6e 的 Canvas、圖片和角色模組，透過 Match Room 的連線接收遊戲狀態。
 
 ## 遊玩
 
-點擊遊戲開始畫面，方向鍵移動，空白鍵加速，20 秒內收集寶石。
-按 Play Again 可重新載入遊戲。從房間進入遊戲時，按 Return to Rooms 可離房並返回列表。按 Sign Out 返回登入入口。
+用方向鍵移動，在 20 秒內收集同一張地圖的寶石。自動範圍技能可傷害附近的怪物。
+結算會顯示雙方分數。按 Back to Match Room 留房再玩，或按 Return to Rooms 離開房間。
+房間會保留各人的角色選擇。HW6e 目前只有一套角色圖像和範圍技能，三個選項在遊戲內共用這套玩法。
 
-保留 Lab 5 的五分鐘 session 時限及開發用記憶體 session store；server 重啟後需重新登入。這是本地開發 skeleton，正式部署前應另行配置 session secret 及持久化 session store。
+每次登入都有獨立的 session cookie，分頁只記住自己使用哪一個 session。五分鐘 session 時限及記憶體儲存沿用 Lab 5，所以 server 重啟後需重新登入。

@@ -4,10 +4,10 @@ const express = require("express");
 const argon2 = require("argon2");
 const fs = require("fs");
 const path = require("path");
-const session = require("express-session");
 const { createServer } = require("node:http");
 const { Server } = require("socket.io");
 const registerMatchRooms = require("./match_rooms");
+const gameSessions = require("./game_sessions");
 
 // Create the Express app
 const app = express();
@@ -19,20 +19,16 @@ const usersFile = path.join(__dirname, "data", "users.json");
 // Use the json middleware to parse JSON data
 app.use(express.json());
 
-// Use the session middleware to maintain sessions
-const gameSession = session({
-    secret: "game",
-    resave: false,
-    saveUninitialized: false,
-    rolling: true,
-    cookie: { maxAge: 300000 }
-});
-app.use(gameSession);
-io.engine.use(gameSession);
+const useHeaderSession = gameSessions.useScope((req) => req.get("X-Game-Session"));
+io.engine.use(gameSessions.useScope((req) => req._query?.scope));
 
 io.use((socket, next) => {
     const user = socket.request.session?.user;
-    if (!user) return next(new Error("Please sign in to view rooms."));
+    if (!user) {
+        const error = new Error("Your session ended. Please sign in again.");
+        error.data = { code: "SESSION_ENDED" };
+        return next(error);
+    }
 
     socket.data.user = user;
     socket.join(`session:${socket.request.sessionID}`);
@@ -49,12 +45,23 @@ io.use((socket, next) => {
 });
 registerMatchRooms(io);
 
-// Only signed-in users can open the Lab 3 game and its assets.
-app.use("/game", (req, res, next) => {
+// The entry page reads the current tab's scope before opening single-player.
+app.get(["/game/", "/game/gem_rush.html"], (_req, res) => {
     res.set("Cache-Control", "no-store");
-    if (!req.session.user) return res.redirect("/");
-    next();
-}, express.static(path.join(__dirname, "game"), { index: "gem_rush.html" }));
+    res.sendFile(path.join(__dirname, "game", "entry.html"));
+});
+
+// Use the same scoped cookie for the gameplay page and its relative assets.
+app.use("/game/session/:scope",
+    gameSessions.useScope((req) => req.params.scope),
+    (req, res, next) => {
+        res.set("Cache-Control", "no-store");
+        if (!req.session?.user) return res.redirect("/");
+        next();
+    },
+    express.static(path.join(__dirname, "game"), { index: "gem_rush.html" })
+);
+app.use("/game", (_req, res) => res.redirect("/"));
 
 // Use the Lab 5 login page as the project entry point.
 app.use(express.static(path.join(__dirname, "public")));
@@ -131,7 +138,9 @@ app.post("/register", async (req, res) => {
 });
 
 // Handle the /signin endpoint
-app.post("/signin", async (req, res) => {
+app.post("/signin", async (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+
     // Get the JSON data from the body
     const { username, password } = req.body;
 
@@ -165,19 +174,19 @@ app.post("/signin", async (req, res) => {
     //
 
     // Add your code here
-    req.session.user = {username, avatar: user.avatar, name: user.name};
-    res.json({ user: {username, avatar: user.avatar, name: user.name} });
+    gameSessions.signIn(req, res, next, {username, avatar: user.avatar, name: user.name});
 });
 
 // Handle the /validate endpoint
-app.get("/validate", (req, res) => {
+app.get("/validate", useHeaderSession, (req, res) => {
+    res.set("Cache-Control", "no-store");
 
     //
     // B. Getting req.session.user
     //
 
     // Add your code here
-    const user = req.session.user;
+    const user = req.session?.user;
     if (!user) {
         res.json({ error: "You have not signed in." });
         return;
@@ -191,11 +200,14 @@ app.get("/validate", (req, res) => {
 });
 
 // Handle the /signout endpoint
-app.get("/signout", (req, res) => {
+app.get("/signout", useHeaderSession, (req, res) => {
+    res.set("Cache-Control", "no-store");
+    if (!req.session?.user) return res.json({ success: true });
+
     const sessionId = req.sessionID;
     req.session.destroy((error) => {
         if (error) return res.status(500).json({ error: "Unable to sign out." });
-        res.clearCookie("connect.sid");
+        gameSessions.clearScope(res, req.gameSessionScope);
         io.in(`session:${sessionId}`).disconnectSockets();
         res.json({ success: true });
     });

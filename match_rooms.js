@@ -1,10 +1,14 @@
+const createMultiplayerMatch = require("./multiplayer_match");
+
 const ROOM_CAPACITY = 2;
 const CHARACTERS = ["melee", "cone", "laser"];
+const GAME_LOAD_TIMEOUT = 20000;
 
 function registerMatchRooms(io) {
     const rooms = new Map();
     const occupiedAccounts = new Set();
     let nextRoomNumber = 1;
+    let nextMatchId = 1;
 
     const roomChannel = (code) => `match:${code}`;
 
@@ -21,8 +25,47 @@ function registerMatchRooms(io) {
         io.emit("room_list", roomList());
     }
 
-    function publishLobby(room) {
-        io.to(roomChannel(room.code)).emit("room_state", room);
+    function publishLobby({ code, playing, players }) {
+        io.to(roomChannel(code)).emit("room_state", { code, playing, players });
+    }
+
+    function resetMatch(room) {
+        if (room.match) {
+            clearTimeout(room.match.loadTimeout);
+            room.match.game.stop();
+            delete room.match;
+        }
+        room.playing = false;
+        for (const player of room.players) player.ready = false;
+    }
+
+    function cancelMatch(room, message) {
+        resetMatch(room);
+        publishLobby(room);
+        publishRooms();
+        io.to(roomChannel(room.code)).emit("game_cancelled", message);
+    }
+
+    function prepareMatch(room) {
+        const channel = io.to(roomChannel(room.code));
+        const game = createMultiplayerMatch(
+            room.players,
+            (event, data) => channel.emit(event, data),
+            () => {
+                resetMatch(room);
+                publishLobby(room);
+                publishRooms();
+            }
+        );
+        room.match = {
+            id: nextMatchId++,
+            game,
+            loadedPlayers: new Set(),
+            loadTimeout: setTimeout(() => {
+                cancelMatch(room, "The game did not finish loading. Ready up to try again.");
+            }, GAME_LOAD_TIMEOUT)
+        };
+        channel.emit("game_loading", room.match.id);
     }
 
     function joinRoom(socket, room) {
@@ -49,8 +92,12 @@ function registerMatchRooms(io) {
         room.players = room.players.filter((player) => player.id !== socket.id);
 
         if (room.players.length === 0) {
+            resetMatch(room);
             rooms.delete(room.code);
-        } else if (!room.playing) {
+        } else if (room.match) {
+            cancelMatch(room, "Your teammate left the match.");
+            return;
+        } else {
             for (const player of room.players) player.ready = false;
             publishLobby(room);
         }
@@ -60,6 +107,7 @@ function registerMatchRooms(io) {
     io.on("connection", (socket) => {
         const sendError = (message) => socket.emit("room_error", message);
         const isInRoom = () => occupiedAccounts.has(socket.data.user.username);
+        const currentRoom = () => rooms.get(socket.data.roomCode);
 
         socket.emit("room_list", roomList());
 
@@ -84,7 +132,7 @@ function registerMatchRooms(io) {
         });
 
         function getWaitingRoom() {
-            const room = rooms.get(socket.data.roomCode);
+            const room = currentRoom();
             if (room && !room.playing) return room;
         }
 
@@ -111,8 +159,24 @@ function registerMatchRooms(io) {
 
             if (room.playing) {
                 publishRooms();
-                io.to(roomChannel(room.code)).emit("game_start");
+                prepareMatch(room);
             }
+        });
+
+        socket.on("game_loaded", (matchId) => {
+            const match = currentRoom()?.match;
+            if (!match || match.id !== matchId || match.loadedPlayers.has(socket.id)) return;
+            match.loadedPlayers.add(socket.id);
+
+            if (match.loadedPlayers.size === ROOM_CAPACITY) {
+                clearTimeout(match.loadTimeout);
+                match.game.start();
+            }
+        });
+
+        socket.on("move", (matchId, direction) => {
+            const match = currentRoom()?.match;
+            if (match && match.id === matchId) match.game.move(socket.id, direction);
         });
 
         socket.on("leave_room", () => {

@@ -1,16 +1,51 @@
 const MatchRoom = (function() {
     const socket = io({ autoConnect: false });
     let myPlayer = null;
+    let matchId = null;
+    let game = null;
+
+    function closeGame() {
+        if (matchId === null) return;
+        game?.stop();
+        game = null;
+        matchId = null;
+        $("#match-game-page").hide();
+        $("#match-game-frame").removeAttr("src");
+        $("#game-room-content-page").show();
+    }
 
     function showRoomList() {
+        closeGame();
         myPlayer = null;
         $("#room-lobby").hide();
         $("#room-entry").show();
-        if ($("#match-game-frame").attr("src")) {
-            $("#match-game-page").hide();
-            $("#match-game-frame").removeAttr("src");
-            $("#game-room-content-page").show();
+    }
+
+    function loadGame(id) {
+        matchId = id;
+        $("#game-room-content-page").hide();
+        $("#match-game-frame").attr("src", TabSession.gameUrl("multiplayer.html"));
+        $("#match-game-page").show();
+    }
+
+    function connectGameFrame() {
+        if (matchId === null) return;
+        if (this.contentWindow.location.pathname === "/") {
+            GameRoom.sessionEnded();
+            return;
         }
+        const frameGame = this.contentWindow.MultiplayerGame;
+        if (!frameGame || frameGame === game) return;
+
+        const id = matchId;
+        game = frameGame;
+        game.init(
+            (direction) => {
+                if (socket.connected && id === matchId) socket.emit("move", id, direction);
+            },
+            closeGame
+        );
+        socket.emit("game_loaded", id);
     }
 
     function renderRooms(rooms) {
@@ -73,25 +108,36 @@ const MatchRoom = (function() {
             if (myPlayer) send("ready", !myPlayer.ready);
         });
         $("#leave-room-button, #return-to-rooms-button").on("click", () => send("leave_room"));
+        $("#match-game-frame").on("load", connectGameFrame);
 
         socket.on("connect", () => {
             $("#room-message").text("");
             $("#create-room-button").prop("disabled", false);
         });
-        socket.on("connect_error", (error) => $("#room-message").text(error.message));
+        socket.on("connect_error", (error) => {
+            if (error.data?.code === "SESSION_ENDED") {
+                GameRoom.sessionEnded();
+                return;
+            }
+            $("#room-message").text(error.message);
+        });
         socket.on("room_list", renderRooms);
         socket.on("room_state", renderLobby);
         socket.on("room_error", (message) => $("#room-message").text(message));
         socket.on("room_left", showRoomList);
-        socket.on("game_start", () => {
-            $("#game-room-content-page").hide();
-            $("#match-game-frame").attr("src", "/game/");
-            $("#match-game-page").show();
+        socket.on("game_loading", loadGame);
+        socket.on("game_start", (state) => game?.start(state, socket.id));
+        socket.on("game_state", (state) => game?.update(state));
+        socket.on("time_update", (seconds) => game?.setTime(seconds));
+        socket.on("game_over", (players) => game?.finish(players));
+        socket.on("game_cancelled", (message) => {
+            closeGame();
+            $("#room-message").text(message);
         });
         socket.on("disconnect", (reason) => {
             if (reason === "io client disconnect") return;
             if (reason === "io server disconnect") {
-                window.location.replace("/");
+                GameRoom.sessionEnded();
                 return;
             }
             showRoomList();
@@ -103,6 +149,7 @@ const MatchRoom = (function() {
 
     function connect() {
         $("#room-message").text("Connecting to match rooms…");
+        socket.io.opts.query = { scope: TabSession.getScope() };
         socket.connect();
     }
 
