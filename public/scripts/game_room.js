@@ -1,18 +1,37 @@
 const GameRoom = (function() {
-    // This stores the signed in user
-    let user = null;
+    function showMatchRoom(user) {
+        $("#game-room-user-avatar").html(Avatar.getCode(user.avatar));
+        $("#game-room-user-name").text(user.name);
+        $("#game-room-start-page, #game-room-signin-page, #game-room-register-page").hide();
+        $("#game-room-content-page").show();
+        MatchRoom.connect();
+    }
+
+    function showSignedOut() {
+        TabSession.clear();
+        MatchRoom.disconnect();
+        $("#game-room-user-avatar, #game-room-user-name").empty();
+        $("#game-room-content-page, #game-room-signin-page, #game-room-register-page").hide();
+        $("#game-room-start-page").show();
+    }
+
+    function openSignin(message = "") {
+        $("#game-room-start-page").hide();
+        $("#game-room-signin-page").show();
+        $("#signin-form").get(0).reset();
+        $("#signin-message").text(message);
+    }
+
+    function sessionEnded() {
+        showSignedOut();
+        openSignin("Your session ended. Please sign in again.");
+    }
 
     const init = function() {
         // Populate the avatar selection
         Avatar.populate($("#register-avatar"));
 
-        $("#start-signin-button").on("click", function() {
-            // Show the signin page
-            $("#game-room-start-page").hide();
-            $("#game-room-signin-page").show();
-            $("#signin-form").get(0).reset();
-            $("#signin-message").text("");
-        });
+        $("#start-signin-button").on("click", () => openSignin());
 
         $("#start-register-button").on("click", function() {
             // Show the register page
@@ -86,9 +105,13 @@ const GameRoom = (function() {
                 });
         });
 
-        $("#signin-button").on("click", function(e) {
+        $("#signin-form").on("submit", function(e) {
             // Do not submit the form
             e.preventDefault();
+
+            const button = $("#signin-button");
+            if (button.prop("disabled")) return;
+            button.prop("disabled", true);
 
             // Get the input fields
             const username = $("#signin-username").val().trim();
@@ -113,7 +136,7 @@ const GameRoom = (function() {
             })
                 .then((res) => res.json())
                 .then((json) => {
-                    console.log("Endpoint '/signin' -", json); // FOR MARKING - DON'T DELETE
+                    console.log("Endpoint '/signin' -", { user: json.user, error: json.error });
 
                     //
                     // F. Processing any error returned by the server
@@ -127,19 +150,13 @@ const GameRoom = (function() {
                     // H. Handling the success response from the server
                     //
 
-                    // Set the user information
-                    user = json.user;
-                    $("#game-room-user-avatar").html(Avatar.getCode(user.avatar));
-                    $("#game-room-user-name").text(user.name);
-
-                    // Show the content page
-                    $("#game-room-signin-page").hide();
-                    $("#game-room-content-page").show();
-                    MatchRoom.connect();
+                    TabSession.setScope(json.sessionScope);
+                    showMatchRoom(json.user);
                 })
                 .catch((err) => {
                     $("#signin-message").text(err);
-                });
+                })
+                .finally(() => button.prop("disabled", false));
         });
 
         // Click event for the signout button
@@ -148,7 +165,7 @@ const GameRoom = (function() {
             e.preventDefault();
 
             // Send a signout request
-            fetch("/signout")
+            TabSession.request("/signout")
                 .then((res) => res.json())
                 .then((json) => {
                     console.log("Endpoint '/signout' -", json); // FOR MARKING - DON'T DELETE
@@ -158,13 +175,7 @@ const GameRoom = (function() {
                         return;
                     }
 
-                    // Clear the user information
-                    user = null;
-                    MatchRoom.disconnect();
-
-                    // Show the start page
-                    $("#game-room-content-page").hide();
-                    $("#game-room-start-page").show();
+                    showSignedOut();
                 })
                 .catch((err) => {
                     console.log(err);
@@ -173,39 +184,26 @@ const GameRoom = (function() {
     }
 
     const validate = function() {
-        // Send a validate request
-        fetch("/validate")
+        const scope = TabSession.getScope();
+        if (!scope) return;
+
+        TabSession.request("/validate")
             .then((res) => res.json())
             .then((json) => {
-                console.log("Endpoint '/validate' -", json); // FOR MARKING - DON'T DELETE
-
-                //
-                // C. Processing any error returned by the server
-                //
+                if (TabSession.getScope() !== scope) return;
+                console.log("Endpoint '/validate' -", json);
 
                 if (json.error) {
-                    console.log(json.error);
+                    sessionEnded();
                     return;
                 }
 
-                //
-                // E. Handling the success response from the server
-                //
-
-                // Set the user information
-                user = json.user;
-                $("#game-room-user-avatar").html(Avatar.getCode(user.avatar));
-                $("#game-room-user-name").text(user.name);
-
-                // Show the content page
-                $("#game-room-start-page, #game-room-signin-page, #game-room-register-page").hide();
-                $("#game-room-content-page").show();
-                MatchRoom.connect();
+                showMatchRoom(json.user);
             })
             .catch((err) => {
                 console.log(err);
             });
     }
 
-    return { init, validate };
+    return { init, validate, sessionEnded };
 })();

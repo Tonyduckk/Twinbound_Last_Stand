@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Multiplayer Gem Rush</title>
+    <style>
+        body { font-family: "Press Start 2P", monospace; margin: 0; }
+        #game-container { position: relative; width: 100%; max-width: 854px; }
+        canvas {
+            display: block;
+            box-sizing: border-box;
+            width: 100%;
+            height: auto;
+            border: 1px solid gray;
+            background: url(images/background.png) center / cover;
+        }
+        #ui { position: absolute; top: 10px; left: 10px; color: white; text-shadow: 0 1px 3px black; }
+        .game-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, .85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+        .game-overlay[hidden] { display: none; }
+        #final-scores { padding: 0; list-style: none; }
+        button { font: inherit; padding: 8px; }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas width="854" height="480" tabindex="0" aria-label="Gem Rush arena. Use the arrow keys to move."></canvas>
+        <div id="ui">TIME: <span id="time">–</span> | YOU: <span id="myscore">0</span></div>
+        <div id="loading-screen" class="game-overlay" role="status">Waiting for both players to load…</div>
+        <div id="game-over-screen" class="game-overlay" hidden>
+            <h2>Game Over</h2>
+            <ul id="final-scores" aria-label="Final scores"></ul>
+            <button id="back-to-lobby" type="button">Back to Match Room</button>
+        </div>
+    </div>
+
+    <script src="jquery.min.js"></script>
+    <script src="scripts/bounding_box.js"></script>
+    <script src="scripts/sprite.js"></script>
+    <script src="scripts/player.js"></script>
+    <script src="scripts/gem.js"></script>
+    <script src="scripts/monster.js"></script>
+    <script src="scripts/skill.js"></script>
+    <script src="scripts/multiplayer_game.js"></script>
+</body>
+</html>
