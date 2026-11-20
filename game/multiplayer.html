@@ -5,13 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Multiplayer Gem Rush</title>
     <style>
-        body { font-family: "Press Start 2P", monospace; margin: 0; }
-        #game-container { position: relative; width: 100%; max-width: 854px; }
+        html, body { height: 100%; }
+        body {
+            margin: 0;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            background: #101917;
+            font-family: "Press Start 2P", monospace;
+        }
+        #game-container {
+            position: relative;
+            width: min(100vw, calc(100vh * 854 / 480));
+            aspect-ratio: 854 / 480;
+        }
         canvas {
             display: block;
             box-sizing: border-box;
             width: 100%;
-            height: auto;
+            height: 100%;
             border: 1px solid gray;
             background: url(images/background.png) center / cover;
         }

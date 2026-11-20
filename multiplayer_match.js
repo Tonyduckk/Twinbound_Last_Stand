@@ -4,34 +4,35 @@ const UPDATE_INTERVAL = 50;
 const SKILL_TICK_INTERVAL = 100;
 const MOVE_SPEED = 120; // HW6e moved 2 pixels per frame at 60 FPS.
 const MOVE_DIRECTIONS = [[0, 0], [-1, 0], [0, -1], [1, 0], [0, 1]];
+const WORLD = { width: 1708, height: 960 };
+const EDGE_PADDING = 56;
 
 function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
     const players = Object.fromEntries(lobbyPlayers.map((player, index) => [player.id, {
         name: player.name,
         character: player.character,
-        x: 397 + index * 60,
-        y: 240,
+        x: WORLD.width / 2 - 30 + index * 60,
+        y: WORLD.height / 2,
         score: 0,
         direction: 0,
         lastSkillTime: 0,
         skillActiveUntil: 0
     }]));
-    const gem = { x: 400, y: 240 };
-    const monster = { x: 200, y: 400, hps: 15 };
+    const gem = {};
+    const monster = { hps: 15 };
     let timer = null;
     let gameStartTime = 0;
     let lastUpdate = 0;
     let nextSkillTick = 0;
     let timeLeft = GAME_DURATION / 1000;
 
-    function randomGem() {
-        gem.x = 180 + Math.random() * 500;
-        gem.y = 80 + Math.random() * 320;
+    function randomizePosition(entity) {
+        entity.x = EDGE_PADDING + Math.random() * (WORLD.width - EDGE_PADDING * 2);
+        entity.y = EDGE_PADDING + Math.random() * (WORLD.height - EDGE_PADDING * 2);
     }
 
     function randomMonster() {
-        monster.x = 180 + Math.random() * 500;
-        monster.y = 80 + Math.random() * 320;
+        randomizePosition(monster);
         monster.hps = 15;
     }
 
@@ -57,12 +58,12 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
     function movePlayers(distance) {
         for (const player of Object.values(players)) {
             const [dx, dy] = MOVE_DIRECTIONS[player.direction];
-            player.x = Math.max(180, Math.min(670, player.x + dx * distance));
-            player.y = Math.max(80, Math.min(400, player.y + dy * distance));
+            player.x = Math.max(EDGE_PADDING, Math.min(WORLD.width - EDGE_PADDING, player.x + dx * distance));
+            player.y = Math.max(EDGE_PADDING, Math.min(WORLD.height - EDGE_PADDING, player.y + dy * distance));
 
             if (Math.hypot(player.x - gem.x, player.y - gem.y) < 35) {
                 player.score++;
-                randomGem();
+                randomizePosition(gem);
             }
         }
     }
@@ -113,9 +114,9 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
         gameStartTime = Date.now();
         lastUpdate = gameStartTime;
         nextSkillTick = gameStartTime + SKILL_TICK_INTERVAL;
-        randomGem();
+        randomizePosition(gem);
         randomMonster();
-        emit("game_start", { ...snapshot(gameStartTime), timeLeft });
+        emit("game_start", { ...snapshot(gameStartTime), timeLeft, world: WORLD });
         timer = setInterval(update, UPDATE_INTERVAL);
     }
 

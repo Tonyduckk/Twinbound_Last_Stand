@@ -2,7 +2,12 @@
 window.MultiplayerGame = (function() {
     const canvas = $("canvas")[0];
     const ctx = canvas.getContext("2d");
-    const gameArea = BoundingBox(ctx, 165, 60, 420, 800);
+    const background = new Image();
+    background.src = "images/background.png";
+    const teammateArrow = new Image();
+    teammateArrow.src = "images/skill32x32.png";
+    // Existing arrow tile, facing left in the sprite sheet.
+    const arrowFrame = { x: 512, y: 352, size: 32 };
     const gemSprite = Gem(ctx, 427, 350, "green");
     const monsterSprite = Monster(ctx, 200, 400, "goblin");
     const skill = Skill(ctx, 200, 400, "skill_circle");
@@ -10,6 +15,7 @@ window.MultiplayerGame = (function() {
     const keys = new Set();
     let gameCharacters = {};
     let state;
+    let world;
     let myId;
     let sendMove;
     let lastDirection = 0;
@@ -55,6 +61,8 @@ window.MultiplayerGame = (function() {
 
     function start(initialState, playerId) {
         myId = playerId;
+        world = initialState.world;
+        const gameArea = BoundingBox(ctx, 0, 0, world.height, world.width);
         gameCharacters = Object.fromEntries(Object.entries(initialState.players).map(([id, player]) => [
             id, Player(ctx, player.x, player.y, gameArea)
         ]));
@@ -65,9 +73,38 @@ window.MultiplayerGame = (function() {
         animationFrame = requestAnimationFrame(drawFrame);
     }
 
+    function drawTeammateArrow(player, teammate) {
+        if (!teammate || !teammateArrow.naturalWidth) return;
+        const dx = teammate.x - player.x;
+        const dy = teammate.y - player.y;
+        if (dx === 0 && dy === 0) return;
+
+        const angle = Math.atan2(dy, dx);
+        const orbitRadius = 40;
+        const arrowSize = 24;
+        ctx.save();
+        ctx.translate(player.x + orbitRadius * Math.cos(angle), player.y + orbitRadius * Math.sin(angle));
+        ctx.rotate(angle + Math.PI);
+        ctx.imageSmoothingEnabled = false;
+        ctx.shadowColor = "#173c4c";
+        ctx.shadowBlur = 2;
+        ctx.drawImage(teammateArrow, arrowFrame.x, arrowFrame.y, arrowFrame.size, arrowFrame.size,
+            -arrowSize / 2, -arrowSize * 5 / 8, arrowSize, arrowSize);
+        ctx.restore();
+    }
+
     function drawFrame(now) {
         const { players, gem, monster } = state;
+        const localPlayer = players[myId];
+        const cameraX = Math.max(0, Math.min(world.width - canvas.width, localPlayer.x - canvas.width / 2));
+        const cameraY = Math.max(0, Math.min(world.height - canvas.height, localPlayer.y - canvas.height / 2));
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        ctx.translate(-cameraX, -cameraY);
+
+        if (background.naturalWidth) {
+            ctx.drawImage(background, 0, 0, world.width, world.height);
+        }
 
         gemSprite.setXY(gem.x, gem.y);
         gemSprite.update(now);
@@ -100,6 +137,13 @@ window.MultiplayerGame = (function() {
             character.draw();
             ctx.fillText(player.name + " (" + player.score + ")", player.x - 20, player.y - 25);
         }
+
+        const [firstPlayer, secondPlayer] = Object.values(players);
+        if (secondPlayer) {
+            drawTeammateArrow(firstPlayer, secondPlayer);
+            drawTeammateArrow(secondPlayer, firstPlayer);
+        }
+        ctx.restore();
         animationFrame = requestAnimationFrame(drawFrame);
     }
 
