@@ -3,33 +3,59 @@
 // - `x` - The initial x position of the player
 // - `y` - The initial y position of the player
 // - `gameArea` - The bounding box of the game area
-const Player = function(ctx, x, y, gameArea) {
-
+const Player = function(ctx, x, y, gameArea, game_char) {
     // This is the sprite sequences of the player facing different directions.
     // It contains the idling sprite sequences `idleLeft`, `idleUp`, `idleRight` and `idleDown`,
     // and the moving sprite sequences `moveLeft`, `moveUp`, `moveRight` and `moveDown`.
-    const sequences = {
-        /* Idling sprite sequences for facing different directions */
-        idleLeft:  { x: 0, y: 25, width: 24, height: 25, count: 3, timing: 2000, loop: false },
-        idleUp:    { x: 0, y: 50, width: 24, height: 25, count: 1, timing: 2000, loop: false },
-        idleRight: { x: 0, y: 75, width: 24, height: 25, count: 3, timing: 2000, loop: false },
-        idleDown:  { x: 0, y:  0, width: 24, height: 25, count: 3, timing: 2000, loop: false },
+	let game_char_location = "";
+	if(game_char == "melee"){
+		game_char_location = "images/medieval_knight.png";
+	}else if(game_char == "cone"){
+		game_char_location = "images/medieval_magician.png";
+	}else{
+		game_char_location = "images/laserbeam.png";
+	}
 
-        /* Moving sprite sequences for facing different directions */
-        moveLeft:  { x: 0, y: 125, width: 24, height: 25, count: 10, timing: 50, loop: true },
-        moveUp:    { x: 0, y: 150, width: 24, height: 25, count: 10, timing: 50, loop: true },
-        moveRight: { x: 0, y: 175, width: 24, height: 25, count: 10, timing: 50, loop: true },
-        moveDown:  { x: 0, y: 100, width: 24, height: 25, count: 10, timing: 50, loop: true }
-    };
+	const melee_sequences = {
+		/* Idling sprite sequences for facing different directions */
+		idleLeft:  { x: 264, y: 0, width: 44, height: 44, count: 1, timing: 2000, loop: false },
+		idleUp:    { x: 176, y: 0, width: 44, height: 44, count: 1, timing: 2000, loop: false },
+		idleRight: { x: 88, y: 0, width: 44, height: 44, count: 1, timing: 2000, loop: false },
+		idleDown:  { x: 0, y:  0, width: 44, height: 44, count: 1, timing: 2000, loop: false },
+
+		/* Moving sprite sequences for facing different directions */
+		moveLeft:  { x: 0, y: 176, width: 44, height: 44, count: 6, timing: 100, loop: true },
+		moveUp:    { x: 0, y: 132, width: 44, height: 44, count: 6, timing: 100, loop: true },
+		moveRight: { x: 0, y: 88, width: 44, height: 44, count: 6, timing: 100, loop: true },
+		moveDown:  { x: 0, y: 44, width: 44, height: 44, count: 6, timing: 100, loop: true }
+	};
+
+
+	const other_sequences = {
+
+		idleLeft:  { x: 288, y: 0, width: 48, height: 48, count: 1, timing: 2000, loop: false },
+		idleUp:    { x: 192, y: 0, width: 48, height: 48, count: 1, timing: 2000, loop: false },
+		idleRight: { x: 96, y: 0, width: 48, height: 48, count: 1, timing: 2000, loop: false },
+		idleDown:  { x: 0, y:  0, width: 48, height: 48, count: 1, timing: 2000, loop: false },
+
+
+		moveLeft:  { x: 0, y: 192, width: 48, height: 48, count: 6, timing: 100, loop: true },
+		moveUp:    { x: 0, y: 144, width: 48, height: 48, count: 6, timing: 100, loop: true },
+		moveRight: { x: 0, y: 96, width: 48, height: 48, count: 6, timing: 100, loop: true },
+		moveDown:  { x: 0, y: 48, width: 48, height: 48, count: 6, timing: 100, loop: true }
+	};
+	const sequences = (game_char === "melee") ? melee_sequences : other_sequences;
 
     // This is the sprite object of the player created from the Sprite module.
     const sprite = Sprite(ctx, x, y);
 
     // The sprite object is configured for the player sprite here.
-    sprite.setSequence(sequences.idleDown)
-          .setScale(2)
-          .setShadowScale({ x: 0.75, y: 0.20 })
-          .useSheet("images/player_sprite.png");
+	sprite.setSequence(sequences.idleDown)
+		  .setScale(2)
+		  .setShadowScale({ x: 0.75, y: 0.20 })
+		  .useSheet(game_char_location);
+
+
 
     // This is the moving direction, which can be a number from 0 to 4:
     // - `0` - not moving
