@@ -11,6 +11,7 @@ window.MultiplayerGame = (function() {
     const gemSprite = Gem(ctx, 427, 350, "green");
     const monsterSprite = Monster(ctx, 200, 400, "goblin");
     const skill = Skill(ctx, 200, 400, "skill_circle");
+    const fireballSprite = Fireball(ctx, 0, 0, "skill_fireball");
     const directions = { ArrowLeft: 1, ArrowUp: 2, ArrowRight: 3, ArrowDown: 4 };
     const keys = new Set();
     let gameCharacters = {};
@@ -64,7 +65,7 @@ window.MultiplayerGame = (function() {
         world = initialState.world;
         const gameArea = BoundingBox(ctx, 0, 0, world.height, world.width);
         gameCharacters = Object.fromEntries(Object.entries(initialState.players).map(([id, player]) => [
-            id, Player(ctx, player.x, player.y, gameArea)
+            id, Player(ctx, player.x, player.y, gameArea, player.character)
         ]));
         update(initialState);
         setTime(initialState.timeLeft);
@@ -119,10 +120,15 @@ window.MultiplayerGame = (function() {
 
         for (const [id, player] of Object.entries(players)) {
             const character = gameCharacters[id];
-            if (player.skillActive) {
+            if (player.skillType === "circle" && player.skillActive) {
                 skill.setXY(player.x, player.y);
                 skill.update(now);
                 skill.draw();
+            }
+            for (const fireball of player.fireballs) {
+                fireballSprite.setXY(fireball.x, fireball.y);
+                fireballSprite.update(now);
+                fireballSprite.draw();
             }
             if (player.direction !== 0) {
                 character.move(player.direction);
