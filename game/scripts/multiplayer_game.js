@@ -1,9 +1,8 @@
 // HW6e's Canvas game uses the connection owned by the parent Match Room.
 window.MultiplayerGame = (function() {
-    const canvas = $("canvas")[0];
+    const canvas = $("#arena")[0];
     const ctx = canvas.getContext("2d");
-    const background = new Image();
-    background.src = "images/background.png";
+    const arena = ArenaMap(ctx, $("#minimap")[0]);
     const teammateArrow = new Image();
     teammateArrow.src = "images/skill32x32.png";
     // Existing arrow tile, facing left in the sprite sheet.
@@ -12,12 +11,26 @@ window.MultiplayerGame = (function() {
     const monsterSprite = Monster(ctx, 200, 400, "goblin");
     const skill = Skill(ctx, 200, 400, "skill_circle");
     const fireballSprite = Fireball(ctx, 0, 0, "skill_fireball");
+    const playerColors = ["#68dfff", "#ffd166"];
+    const playerPanels = Array.from(document.querySelectorAll(".player-status"), (card) => ({
+        card,
+        name: card.querySelector(".player-name"),
+        hearts: card.querySelector(".player-hearts"),
+        characterLevel: card.querySelector(".character-level"),
+        xpText: card.querySelector(".experience-value"),
+        xpBar: card.querySelector(".experience-bar"),
+        skillLevel: card.querySelector(".skill-level"),
+        slowStatus: card.querySelector(".player-slow")
+    }));
+    const scoreDisplay = $("#myscore")[0];
+    const timeDisplay = $("#time")[0];
     const directions = { ArrowLeft: 1, ArrowUp: 2, ArrowRight: 3, ArrowDown: 4 };
     const keys = new Set();
     let gameCharacters = {};
     let state;
     let world;
     let myId;
+    let playerIds;
     let sendMove;
     let lastDirection = 0;
     let animationFrame = null;
@@ -51,24 +64,83 @@ window.MultiplayerGame = (function() {
         });
     }
 
+    function prepareHud(players, maxHp) {
+        for (const [index, id] of playerIds.entries()) {
+            const { card, name, hearts, xpBar } = playerPanels[index];
+            name.textContent = players[id].name;
+            name.title = players[id].name;
+            xpBar.setAttribute("aria-label", players[id].name + " character experience");
+            card.style.setProperty("--player-color", playerColors[index]);
+            card.classList.toggle("local-player", id === myId);
+            hearts.replaceChildren();
+            for (let hp = 0; hp < maxHp; hp++) {
+                const heart = new Image();
+                heart.src = "images/red-heart-svgrepo-com.svg";
+                heart.alt = "";
+                hearts.append(heart);
+            }
+        }
+    }
+
+    function renderExperience(panel, player) {
+        const isMaxLevel = player.xpToNextLevel === 0;
+        panel.characterLevel.textContent = "Lv. " + player.characterLevel;
+        panel.xpText.textContent = isMaxLevel ? "MAX" : player.xp + "/" + player.xpToNextLevel + " XP";
+        panel.xpBar.max = isMaxLevel ? 1 : player.xpToNextLevel;
+        panel.xpBar.value = isMaxLevel ? 1 : player.xp;
+        panel.xpBar.setAttribute("aria-valuetext", isMaxLevel ?
+            "Maximum character level" : player.xp + " of " + player.xpToNextLevel + " XP");
+    }
+
     function update(nextState) {
+        const previous = state?.players;
+        const remainingStations = nextState.stationIds;
+        if (remainingStations && remainingStations.length !== state?.stationIds?.length) {
+            arena.removeCollectedStations(remainingStations);
+        }
         state = nextState;
-        $("#myscore").text(state.players[myId].score);
+        if (previous?.[myId]?.score !== state.players[myId].score) {
+            scoreDisplay.textContent = state.players[myId].score;
+        }
+        for (const [index, id] of playerIds.entries()) {
+            const player = state.players[id];
+            const panel = playerPanels[index];
+            const { hearts, skillLevel, slowStatus } = panel;
+            if (previous?.[id]?.hp !== player.hp) {
+                hearts.setAttribute("aria-label", player.hp + "/" + hearts.children.length + " HP");
+                for (const [heartIndex, heart] of Array.from(hearts.children).entries()) {
+                    heart.classList.toggle("lost", heartIndex >= player.hp);
+                }
+            }
+            if (previous?.[id]?.characterLevel !== player.characterLevel || previous?.[id]?.xp !== player.xp) {
+                renderExperience(panel, player);
+            }
+            if (previous?.[id]?.skillLevel !== player.skillLevel) skillLevel.textContent = player.skillLevel;
+            if (previous?.[id]?.slowPercent !== player.slowPercent) {
+                slowStatus.hidden = !player.slowPercent;
+                if (!slowStatus.hidden) slowStatus.textContent = "Slow −" + player.slowPercent + "%";
+            }
+        }
     }
 
     function setTime(seconds) {
-        $("#time").text(seconds);
+        timeDisplay.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
     }
 
     function start(initialState, playerId) {
         myId = playerId;
         world = initialState.world;
+        playerIds = Object.keys(initialState.players);
+        arena.setLayout(world, initialState.terrain);
         const gameArea = BoundingBox(ctx, 0, 0, world.height, world.width);
         gameCharacters = Object.fromEntries(Object.entries(initialState.players).map(([id, player]) => [
             id, Player(ctx, player.x, player.y, gameArea, player.character)
         ]));
+        prepareHud(initialState.players, initialState.maxHp);
+        state = null;
         update(initialState);
         setTime(initialState.timeLeft);
+        $("#hud").prop("hidden", false);
         $("#loading-screen").prop("hidden", true);
         canvas.focus();
         animationFrame = requestAnimationFrame(drawFrame);
@@ -103,9 +175,7 @@ window.MultiplayerGame = (function() {
         ctx.save();
         ctx.translate(-cameraX, -cameraY);
 
-        if (background.naturalWidth) {
-            ctx.drawImage(background, 0, 0, world.width, world.height);
-        }
+        arena.draw(cameraX, cameraY);
 
         gemSprite.setXY(gem.x, gem.y);
         gemSprite.update(now);
@@ -138,18 +208,23 @@ window.MultiplayerGame = (function() {
                 character.stop(3);
                 character.stop(4);
             }
+            ctx.save();
+            if (player.hp === 0) ctx.globalAlpha = .42;
             character.setXY(player.x, player.y);
             character.update(now);
             character.draw();
             ctx.fillText(player.name + " (" + player.score + ")", player.x - 20, player.y - 25);
+            ctx.restore();
         }
 
-        const [firstPlayer, secondPlayer] = Object.values(players);
+        const visiblePlayers = playerIds.map((id) => players[id]);
+        const [firstPlayer, secondPlayer] = visiblePlayers;
         if (secondPlayer) {
             drawTeammateArrow(firstPlayer, secondPlayer);
             drawTeammateArrow(secondPlayer, firstPlayer);
         }
         ctx.restore();
+        arena.drawMinimap(visiblePlayers, playerColors);
         animationFrame = requestAnimationFrame(drawFrame);
     }
 

@@ -18,8 +18,9 @@
             position: relative;
             width: min(100vw, calc(100vh * 854 / 480));
             aspect-ratio: 854 / 480;
+            container-type: inline-size;
         }
-        canvas {
+        #arena {
             display: block;
             box-sizing: border-box;
             width: 100%;
@@ -27,7 +28,115 @@
             border: 1px solid gray;
             background: url(images/background.png) center / cover;
         }
-        #ui { position: absolute; top: 10px; left: 10px; color: white; text-shadow: 0 1px 3px black; }
+        #hud {
+            --hud-margin: clamp(4px, 1.1cqw, 14px);
+            --hud-text-size: clamp(8px, 1.05cqw, 13px);
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            color: #f0f8f3;
+        }
+        #ui {
+            position: absolute;
+            top: var(--hud-margin);
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(54%, 470px);
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+            gap: clamp(4px, .8cqw, 12px);
+            text-align: center;
+        }
+        .player-status, .round-status, .minimap-panel {
+            border: 1px solid #ffffff40;
+            border-radius: clamp(4px, .6cqw, 8px);
+            background: #101917e8;
+        }
+        .player-status, .round-status {
+            min-width: 0;
+            padding: clamp(4px, .65cqw, 9px);
+        }
+        .player-status.local-player { border-color: var(--player-color); }
+        .player-name {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: var(--player-color);
+            font-size: clamp(9px, 1.25cqw, 16px);
+            font-weight: bold;
+        }
+        .player-hearts {
+            display: flex;
+            justify-content: center;
+            gap: clamp(2px, .35cqw, 5px);
+            margin-block: clamp(2px, .4cqw, 5px);
+        }
+        .player-hearts img {
+            display: block;
+            width: clamp(10px, 1.7cqw, 22px);
+            aspect-ratio: 1;
+        }
+        .player-hearts .lost { filter: grayscale(1); opacity: .32; }
+        .player-experience {
+            margin-block: 3px 5px;
+            font-size: var(--hud-text-size);
+        }
+        .experience-label {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 1px 3px;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+        .character-level { font-weight: bold; }
+        .experience-bar {
+            display: block;
+            width: 100%;
+            height: clamp(4px, .55cqw, 7px);
+            margin-top: 3px;
+            border: 0;
+            border-radius: 999px;
+            overflow: hidden;
+            appearance: none;
+            background: #ffffff29;
+        }
+        .experience-bar::-webkit-progress-bar { background: #ffffff29; }
+        .experience-bar::-webkit-progress-value { background: var(--player-color); }
+        .experience-bar::-moz-progress-bar { background: var(--player-color); }
+        .player-skill, .round-score, .player-slow { font-size: var(--hud-text-size); }
+        .player-slow { margin-top: 2px; color: #ffce97; white-space: nowrap; }
+        .round-status { display: grid; align-content: center; gap: 3px; white-space: nowrap; }
+        #time {
+            font-size: clamp(15px, 2.65cqw, 34px);
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+            font-weight: bold;
+        }
+        .minimap-panel {
+            position: absolute;
+            top: var(--hud-margin);
+            right: var(--hud-margin);
+            width: min(18%, 210px);
+            padding: clamp(2px, .35cqw, 5px);
+            box-sizing: border-box;
+        }
+        #minimap { display: block; width: 100%; height: auto; border-radius: 3px; }
+        .minimap-key {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin: 2px;
+            font-size: var(--hud-text-size);
+        }
+        .minimap-key::before {
+            content: "";
+            width: .65em;
+            aspect-ratio: 1;
+            border-radius: 50%;
+            background: #d2a9ff;
+        }
         .game-overlay {
             position: absolute;
             inset: 0;
@@ -45,8 +154,45 @@
 </head>
 <body>
     <div id="game-container">
-        <canvas width="854" height="480" tabindex="0" aria-label="Gem Rush arena. Use the arrow keys to move."></canvas>
-        <div id="ui">TIME: <span id="time">–</span> | YOU: <span id="myscore">0</span></div>
+        <canvas id="arena" width="854" height="480" tabindex="0" aria-label="Gem Rush arena. Use the arrow keys to move."></canvas>
+        <div id="hud" hidden>
+            <div id="ui">
+                <div class="player-status">
+                    <span class="player-name"></span>
+                    <div class="player-hearts" role="img"></div>
+                    <div class="player-experience">
+                        <div class="experience-label">
+                            <span class="character-level"></span>
+                            <span class="experience-value"></span>
+                        </div>
+                        <progress class="experience-bar" value="0" aria-label="Character experience"></progress>
+                    </div>
+                    <div class="player-skill">Skill Lv. <span class="skill-level"></span></div>
+                    <div class="player-slow" hidden></div>
+                </div>
+                <div class="round-status">
+                    <div id="time" role="timer" aria-label="Time remaining">0:00</div>
+                    <span class="round-score">Score <strong id="myscore">0</strong></span>
+                </div>
+                <div class="player-status">
+                    <span class="player-name"></span>
+                    <div class="player-hearts" role="img"></div>
+                    <div class="player-experience">
+                        <div class="experience-label">
+                            <span class="character-level"></span>
+                            <span class="experience-value"></span>
+                        </div>
+                        <progress class="experience-bar" value="0" aria-label="Character experience"></progress>
+                    </div>
+                    <div class="player-skill">Skill Lv. <span class="skill-level"></span></div>
+                    <div class="player-slow" hidden></div>
+                </div>
+            </div>
+            <div class="minimap-panel">
+                <canvas id="minimap" width="240" height="135" role="img" aria-label="Full arena map with player and skill station positions"></canvas>
+                <div class="minimap-key">Station</div>
+            </div>
+        </div>
         <div id="loading-screen" class="game-overlay" role="status">Waiting for both players to load…</div>
         <div id="game-over-screen" class="game-overlay" hidden>
             <h2>Game Over</h2>
@@ -63,6 +209,7 @@
     <script src="scripts/monster.js"></script>
     <script src="scripts/skill.js"></script>
     <script src="scripts/fireball.js"></script>
+    <script src="scripts/arena_map.js"></script>
     <script src="scripts/multiplayer_game.js"></script>
 </body>
 </html>
