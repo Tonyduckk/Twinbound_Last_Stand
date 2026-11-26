@@ -17,6 +17,7 @@ const Fireball = function(ctx, x, y, color) {
     // The sprite object is configured for the gem sprite here.
     sprite.setSequence(sequences[color])
           .setScale(4.5)
+		  .setShadow(false)
           .useSheet("images/red_skill32x32.png");
 
     // This is the birth time of the gem for finding its age.

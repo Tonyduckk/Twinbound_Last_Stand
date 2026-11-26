@@ -9,8 +9,11 @@ window.MultiplayerGame = (function() {
     const arrowFrame = { x: 512, y: 352, size: 32 };
     const gemSprite = Gem(ctx, 427, 350, "green");
     const monsterSprite = Monster(ctx, 200, 400, "goblin");
+	const occultistSprite = Monster(ctx, 300, 300, "occultist");
+	const bestial_lizardSprite = Monster(ctx, 300, 300, "bestial_lizard");
     const skill = Skill(ctx, 200, 400, "skill_circle");
     const fireballSprite = Fireball(ctx, 0, 0, "skill_fireball");
+	const laserSprite = Laserbeam(ctx, 0, 0, "skill_laserbeam");
     const playerColors = ["#68dfff", "#ffd166"];
     const playerPanels = Array.from(document.querySelectorAll(".player-status"), (card) => ({
         card,
@@ -167,7 +170,7 @@ window.MultiplayerGame = (function() {
     }
 
     function drawFrame(now) {
-        const { players, gem, monster } = state;
+        const { players, gems, monsters, occultists, bestiall_lizards, occultistProjectiles} = state;
         const localPlayer = players[myId];
         const cameraX = Math.max(0, Math.min(world.width - canvas.width, localPlayer.x - canvas.width / 2));
         const cameraY = Math.max(0, Math.min(world.height - canvas.height, localPlayer.y - canvas.height / 2));
@@ -177,16 +180,50 @@ window.MultiplayerGame = (function() {
 
         arena.draw(cameraX, cameraY);
 
-        gemSprite.setXY(gem.x, gem.y);
-        gemSprite.update(now);
-        gemSprite.draw();
-        monsterSprite.setXY(monster.x, monster.y);
-        monsterSprite.update(now);
-        monsterSprite.draw();
-
-        ctx.fillStyle = "white";
-        ctx.font = "12px Arial";
-        ctx.fillText("HP: " + monster.hps, monster.x - 20, monster.y - 25);
+		if (gems) {
+			for (const gem of gems) {
+				gemSprite.setXY(gem.x, gem.y);
+				gemSprite.update(now);
+				gemSprite.draw();
+			}
+		}
+        if (monsters) {
+			for (const m of monsters) {
+				monsterSprite.setXY(m.x, m.y);
+				monsterSprite.update(now);
+				monsterSprite.draw();
+				ctx.fillStyle = "white";
+				ctx.font = "12px Arial";
+				ctx.fillText("HP: " + m.hps, m.x - 20, m.y - 25);
+			}
+		}
+		if (occultists) {
+			for (const o of occultists) {
+				occultistSprite.setXY(o.x, o.y);
+				occultistSprite.update(now);
+				occultistSprite.draw();
+				ctx.fillStyle = "white";
+				ctx.font = "12px Arial";
+				ctx.fillText("HP: " + o.hps, o.x - 20, o.y - 25);
+			}
+		}
+		if (bestiall_lizards) {
+			for (const l of bestiall_lizards) {
+				bestial_lizardSprite.setXY(l.x, l.y);
+				bestial_lizardSprite.update(now);
+				bestial_lizardSprite.draw();
+				ctx.fillText("HP: " + l.hps, l.x - 20, l.y - 25);
+			}
+		}
+		if (occultistProjectiles) {
+			for (const proj of occultistProjectiles) {
+				ctx.fillStyle = "red";
+				ctx.beginPath();
+				ctx.arc(proj.x, proj.y, 6, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		}
+		
 
         for (const [id, player] of Object.entries(players)) {
             const character = gameCharacters[id];
@@ -196,10 +233,31 @@ window.MultiplayerGame = (function() {
                 skill.draw();
             }
             for (const fireball of player.fireballs) {
-                fireballSprite.setXY(fireball.x, fireball.y);
-                fireballSprite.update(now);
-                fireballSprite.draw();
+				const angle = Math.atan2(fireball.dy, fireball.dx);
+
+				ctx.save();
+				ctx.translate(fireball.x, fireball.y);
+				ctx.rotate(angle);
+
+				fireballSprite.setXY(0, 0);
+				fireballSprite.update(now);
+				fireballSprite.draw();
+
+				ctx.restore();
             }
+			if (player.skillType === "laserbeam" && player.laserActive && player.hp > 0) {
+				const angle = player.laserAngle || 0;
+
+				ctx.save();
+				ctx.translate(player.x, player.y);
+				ctx.rotate(angle);
+
+				laserSprite.setXY(128, 0);
+				laserSprite.update(now);
+				laserSprite.draw();
+
+				ctx.restore();
+			}
             if (player.direction !== 0) {
                 character.move(player.direction);
             } else {
