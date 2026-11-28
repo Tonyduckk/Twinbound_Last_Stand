@@ -7,7 +7,6 @@ const GameRoom = (function() {
     }
 
     function showMatchRoom(user) {
-        $("#game-room-user-avatar").html(Avatar.getCode(user.avatar));
         $("#game-room-user-name").text(user.name);
         $("#game-room-start-page, #game-room-signin-page, #game-room-register-page").hide();
         $("#game-room-content-page").show();
@@ -21,7 +20,7 @@ const GameRoom = (function() {
         guide.close();
         TabSession.clear();
         MatchRoom.disconnect();
-        $("#game-room-user-avatar, #game-room-user-name").empty();
+        $("#game-room-user-name").empty();
         $("#game-room-content-page, #game-room-signin-page, #game-room-register-page").hide();
         $("#game-room-start-page").show();
     }
@@ -39,9 +38,6 @@ const GameRoom = (function() {
     }
 
     const init = function() {
-        // Populate the avatar selection
-        Avatar.populate($("#register-avatar"));
-
         $("#how-to-play-button").on("click", openGuide);
         guide.addEventListener("close", async () => {
             const scope = TabSession.getScope();
@@ -84,7 +80,6 @@ const GameRoom = (function() {
 
             // Get the input fields
             const username = $("#register-username").val().trim();
-            const avatar   = $("#register-avatar").val();
             const name     = $("#register-name").val().trim();
             const password = $("#register-password").val().trim();
             const confirmPassword = $("#register-confirm").val().trim();
@@ -96,7 +91,7 @@ const GameRoom = (function() {
             }
             
             // Create the JSON data
-            const json = JSON.stringify({ username, avatar, name, password });
+            const json = JSON.stringify({ username, name, password });
 
             //
             // B. Sending the AJAX request to the server

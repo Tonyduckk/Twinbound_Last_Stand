@@ -4,7 +4,7 @@ const WORLD = { width: 2562, height: 1440 };
 const features = {
     pond: {
         radiusX: 104, radiusY: 29,
-        positions: [[356, 297], [1510, 610], [2110, 365], [1930, 1100]]
+        positions: [[356, 297], [1930, 1100]]
     },
     rock: {
         radiusX: 31, radiusY: 31,

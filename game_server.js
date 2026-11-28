@@ -92,7 +92,7 @@ app.post("/register", async (req, res) => {
     //
 
     // Get the JSON data from the body
-    const { username, avatar, name, password } = req.body;
+    const { username, name, password } = req.body;
 
     //
     // D. Reading the users.json file
@@ -105,10 +105,6 @@ app.post("/register", async (req, res) => {
     //
     if (!username){
         res.json({ error: "Username cannot be empty." });
-        return;
-    }
-    if (!avatar){
-        res.json({ error: "avatar cannot be empty." });
         return;
     }
     if (!name){
@@ -139,7 +135,7 @@ app.post("/register", async (req, res) => {
     // Add your code here
     const latestUsers = readUsers();
     if (username in latestUsers) return res.json({ error: "username already exists." });
-    latestUsers[username] = { name, avatar, password: hash };
+    latestUsers[username] = { name, password: hash };
     //
     // H. Saving the users.json file
     //
@@ -191,7 +187,7 @@ app.post("/signin", async (req, res, next) => {
 
     // Add your code here
     gameSessions.signIn(req, res, next, {
-        username, avatar: user.avatar, name: user.name,
+        username, name: user.name,
         guideSeen: readUsers()[username]?.guideSeen === true
     });
 });
@@ -216,7 +212,7 @@ app.get("/validate", useHeaderSession, (req, res) => {
     //
 
     res.json({ user: {
-        username: user.username, avatar: user.avatar, name: user.name,
+        username: user.username, name: user.name,
         guideSeen: readUsers()[user.username]?.guideSeen === true
     } });
 });

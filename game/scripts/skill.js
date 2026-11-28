@@ -20,6 +20,11 @@ const Skill = function(ctx, x, y, color) {
 		  .setShadow(false)
           .useSheet("images/blue_skill32x32.png");
 
+    const setScale = function(value) {
+        sprite.setScale(value);
+        return this;
+    };
+
     // This is the birth time of the gem for finding its age.
     let birthTime = performance.now();
 
@@ -53,6 +58,7 @@ const Skill = function(ctx, x, y, color) {
     return {
         getXY: sprite.getXY,
         setXY: sprite.setXY,
+        setScale: setScale,
         setColor: setColor,
         getAge: getAge,
         getBoundingBox: sprite.getBoundingBox,

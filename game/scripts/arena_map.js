@@ -115,7 +115,7 @@ const ArenaMap = function(ctx, minimap) {
         }
     }
 
-    function drawMinimap(players, colors, chests = {}) {
+    function drawMinimap(players, colors, chests = {}, boss) {
         const { width, height } = minimap;
         const scaleX = width / world.width;
         const scaleY = height / world.height;
@@ -139,6 +139,17 @@ const ArenaMap = function(ctx, minimap) {
             } else {
                 drawFeature(overview, x * scaleX, y * scaleY, radiusX * scaleX, radiusY * scaleY, art[type].color);
             }
+        }
+
+        if (boss) {
+            const x = boss.x * scaleX;
+            const y = boss.y * scaleY;
+            overview.strokeStyle = "#ff6767";
+            overview.lineWidth = 2;
+            overview.beginPath();
+            overview.ellipse(x, y, boss.radius * scaleX, boss.radius * scaleY, 0, 0, Math.PI * 2);
+            overview.stroke();
+            drawMarker(x, y, 3, "#ff6767");
         }
 
         const playerDots = players.map(({ x, y, hp }, index) => ({

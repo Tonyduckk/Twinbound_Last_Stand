@@ -2,16 +2,16 @@ const MatchRoom = (function() {
     const socket = io({ autoConnect: false });
     const characterIntros = {
         melee: {
-            attack: "Strikes enemies all around in a periodic 360° attack.",
-            active: "Become temporarily invincible."
+            attack: "Strikes in a circle. Auto Attack upgrades widen the strike and increase damage.",
+            active: "Guard grants 5 seconds of invulnerability, followed by a 15-second cooldown."
         },
         cone: {
-            attack: "Attacks enemies ahead in a periodic 100° arc.",
-            active: "Flame Ring pushes nearby enemies away."
+            attack: "Fires toward your last movement direction. Auto Attack upgrades add fireballs to the spread.",
+            active: "Flame Ring pushes nearby small monsters away in all directions and leaves their HP intact. Cooldown is 15 seconds."
         },
         laser: {
-            attack: "Fires a continuous beam at enemies ahead within range.",
-            active: "Blink a short distance."
+            attack: "Fires a continuous beam. Auto Attack upgrades add a beam in a new direction.",
+            active: "Blink moves you forward up to 220 px and stops at the edge of a pond or rock. Cooldown is 15 seconds."
         }
     };
     let myPlayer = null;
@@ -67,6 +67,9 @@ const MatchRoom = (function() {
                     return;
                 }
                 socket.emit("select_upgrade", id, level, optionIndex, onResult);
+            },
+            () => {
+                if (socket.connected && id === matchId) socket.emit("activate_skill", id);
             }
         );
         socket.emit("game_loaded", id);
@@ -142,7 +145,7 @@ const MatchRoom = (function() {
         $("#leave-room-button, #return-to-rooms-button").on("click", () => send("leave_room"));
         $("#match-game-frame").on("load", connectGameFrame);
         // Keyboard events in the outer page do not reach the game iframe.
-        document.addEventListener("keydown", (event) => game?.handleUpgradeKey(event));
+        document.addEventListener("keydown", (event) => game?.handleActionKey(event));
 
         socket.on("connect", () => {
             $("#room-message").text("");

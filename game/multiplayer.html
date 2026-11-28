@@ -47,12 +47,12 @@
             gap: clamp(4px, .8cqw, 12px);
             text-align: center;
         }
-        .player-status, .round-status, .minimap-panel {
+        .player-status, .round-status, .minimap-panel, #boss-health {
             border: 1px solid #ffffff40;
             border-radius: clamp(4px, .6cqw, 8px);
             background: #101917e8;
         }
-        .player-status, .round-status {
+        .player-status, .round-status, #boss-health {
             min-width: 0;
             padding: clamp(4px, .65cqw, 9px);
         }
@@ -106,10 +106,57 @@
         .experience-bar::-webkit-progress-bar { background: #ffffff29; }
         .experience-bar::-webkit-progress-value { background: var(--player-color); }
         .experience-bar::-moz-progress-bar { background: var(--player-color); }
-        .player-skill, .round-score, .player-slow, .player-god { font-size: var(--hud-text-size); }
+        .player-auto-attack, .round-score, .player-slow, .player-god, .player-ability, #boss-health {
+            font-size: var(--hud-text-size);
+        }
+        .player-ability {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 2px 5px;
+            margin-top: 4px;
+        }
+        .player-ability button {
+            padding: 1px 4px;
+            border: 1px solid #74a38f;
+            border-radius: 3px;
+            background: #254336;
+            color: #f0f8f3;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+        .player-ability button:disabled { opacity: .55; cursor: default; }
         .player-slow { margin-top: 2px; color: #ffce97; white-space: nowrap; }
         .player-god { margin-top: 2px; color: #ffe184; font-weight: bold; white-space: nowrap; }
-        .round-status { display: grid; align-content: center; gap: 3px; white-space: nowrap; }
+        .round-hud { display: flex; flex-direction: column; gap: 4px; }
+        .round-status { flex: 1; display: grid; align-content: center; gap: 3px; white-space: nowrap; }
+        #boss-health { color: #ffb9b3; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        #boss-health progress {
+            display: block;
+            width: 100%;
+            height: clamp(5px, .8cqw, 10px);
+            margin-top: 4px;
+            border: 0;
+            border-radius: 999px;
+            overflow: hidden;
+            appearance: none;
+            background: #4c292d;
+        }
+        #boss-health progress::-webkit-progress-bar { background: #4c292d; }
+        #boss-health progress::-webkit-progress-value { background: #f4666e; }
+        #boss-health progress::-moz-progress-bar { background: #f4666e; }
+        #boss-alert {
+            grid-column: 1 / -1;
+            justify-self: center;
+            margin: 0;
+            padding: 4px 8px;
+            border: 1px solid #ff7777;
+            border-radius: 5px;
+            background: #40191bef;
+            color: #ffe0db;
+            font-size: clamp(9px, 1.3cqw, 15px);
+        }
         #time {
             font-size: clamp(15px, 2.65cqw, 34px);
             font-variant-numeric: tabular-nums;
@@ -183,6 +230,7 @@
             font-size: var(--hud-text-size);
         }
         .minimap-key span { display: inline-flex; align-items: center; gap: 4px; }
+        .minimap-key span[hidden] { display: none; }
         .minimap-key span::before {
             content: "";
             width: .65em;
@@ -191,6 +239,7 @@
             background: #d2a9ff;
         }
         .minimap-key .chest-key::before { background: #ff9c54; }
+        .minimap-key .boss-key::before { background: #ff6767; }
         .game-overlay {
             position: absolute;
             inset: 0;
@@ -231,7 +280,7 @@
 </head>
 <body>
     <div id="game-container">
-        <canvas id="arena" width="854" height="480" tabindex="0" aria-label="Gem Rush arena. Use the arrow keys to move."></canvas>
+        <canvas id="arena" width="854" height="480" tabindex="0" aria-label="Arena. Use the arrow keys to move and Space to use your active skill."></canvas>
         <div id="hud" hidden>
             <div id="ui">
                 <div class="player-status">
@@ -244,13 +293,23 @@
                         </div>
                         <progress class="experience-bar" value="0" aria-label="Character experience"></progress>
                     </div>
-                    <div class="player-skill">Skill Lv. <span class="skill-level"></span></div>
+                    <div class="player-auto-attack">Auto Attack Lv. <span class="auto-attack-level"></span></div>
+                    <div class="player-ability">
+                        <span class="ability-status"></span>
+                        <button class="ability-button" type="button" aria-keyshortcuts="Space" hidden>Space</button>
+                    </div>
                     <div class="player-slow" hidden></div>
                     <div class="player-god" hidden>GOD MODE</div>
                 </div>
-                <div class="round-status">
-                    <div id="time" role="timer" aria-label="Time remaining">0:00</div>
-                    <span class="round-score">Score <strong id="myscore">0</strong></span>
+                <div class="round-hud">
+                    <div class="round-status">
+                        <div id="time" role="timer" aria-label="Time remaining">0:00</div>
+                        <span class="round-score">Score <strong id="myscore">0</strong></span>
+                    </div>
+                    <div id="boss-health" hidden>
+                        <span>Boss HP <strong></strong></span>
+                        <progress value="0" aria-label="Boss health"></progress>
+                    </div>
                 </div>
                 <div class="player-status">
                     <span class="player-name"></span>
@@ -262,29 +321,34 @@
                         </div>
                         <progress class="experience-bar" value="0" aria-label="Character experience"></progress>
                     </div>
-                    <div class="player-skill">Skill Lv. <span class="skill-level"></span></div>
+                    <div class="player-auto-attack">Auto Attack Lv. <span class="auto-attack-level"></span></div>
+                    <div class="player-ability">
+                        <span class="ability-status"></span>
+                        <button class="ability-button" type="button" aria-keyshortcuts="Space" hidden>Space</button>
+                    </div>
                     <div class="player-slow" hidden></div>
                     <div class="player-god" hidden>GOD MODE</div>
                 </div>
+                <p id="boss-alert" role="status" hidden></p>
                 <section id="level-up-choices" hidden aria-labelledby="upgrade-heading">
                     <h2 id="upgrade-heading">Choose an upgrade</h2>
                     <div class="upgrade-options">
-                        <button class="upgrade-option" type="button" aria-keyshortcuts="Q">
-                            <kbd>Q</kbd><strong class="upgrade-name"></strong><span class="upgrade-detail"></span>
+                        <button class="upgrade-option" type="button" aria-keyshortcuts="1">
+                            <kbd>1</kbd><strong class="upgrade-name"></strong><span class="upgrade-detail"></span>
                         </button>
-                        <button class="upgrade-option" type="button" aria-keyshortcuts="W">
-                            <kbd>W</kbd><strong class="upgrade-name"></strong><span class="upgrade-detail"></span>
+                        <button class="upgrade-option" type="button" aria-keyshortcuts="2">
+                            <kbd>2</kbd><strong class="upgrade-name"></strong><span class="upgrade-detail"></span>
                         </button>
-                        <button class="upgrade-option" type="button" aria-keyshortcuts="E">
-                            <kbd>E</kbd><strong class="upgrade-name"></strong><span class="upgrade-detail"></span>
+                        <button class="upgrade-option" type="button" aria-keyshortcuts="3">
+                            <kbd>3</kbd><strong class="upgrade-name"></strong><span class="upgrade-detail"></span>
                         </button>
                     </div>
                 </section>
                 <p id="upgrade-feedback" role="status" hidden></p>
             </div>
             <div class="minimap-panel">
-                <canvas id="minimap" width="240" height="135" role="img" aria-label="Full arena map with player, skill station, and chest positions"></canvas>
-                <div class="minimap-key"><span>Station</span><span class="chest-key">Chest</span></div>
+                <canvas id="minimap" width="240" height="135" role="img" aria-label="Arena map with players, stations, chests, and the boss landing site"></canvas>
+                <div class="minimap-key"><span>Station</span><span class="chest-key">Chest</span><span class="boss-key" hidden>Boss</span></div>
             </div>
         </div>
         <div id="loading-screen" class="game-overlay" role="status">Waiting for both players to load…</div>
@@ -297,7 +361,7 @@
                 <table aria-label="Match results">
                     <thead>
                         <tr><th scope="col">Player</th><th scope="col">Score</th><th scope="col">Times rescued</th>
-                            <th scope="col">Skill Lv.</th><th scope="col">Lv.</th></tr>
+                            <th scope="col">Auto Attack Lv.</th><th scope="col">Character Lv.</th></tr>
                     </thead>
                     <tbody id="final-scores"></tbody>
                 </table>
@@ -314,7 +378,11 @@
     <script src="scripts/monster.js"></script>
     <script src="scripts/skill.js"></script>
     <script src="scripts/fireball.js"></script>
-	<script src="scripts/laserbeam.js"></script>
+    <script src="scripts/laserbeam.js"></script>
+    <script src="scripts/boss.js"></script>
+    <script src="scripts/boss_skillset.js"></script>
+    <script src="scripts/magiccircle.js"></script>
+    <script src="scripts/encounter_sprites.js"></script>
     <script src="scripts/arena_map.js"></script>
     <script src="scripts/multiplayer_game.js"></script>
 </body>

@@ -1,7 +1,7 @@
 const { randomBytes } = require("node:crypto");
 const session = require("express-session");
 
-const MAX_AGE = 5 * 60 * 1000;
+const MAX_AGE = 10 * 60 * 1000;
 const secret = process.env.SESSION_SECRET || randomBytes(32).toString("hex");
 const scopes = new Map();
 const cookieName = (scope) => `game.sid.${scope}`;
