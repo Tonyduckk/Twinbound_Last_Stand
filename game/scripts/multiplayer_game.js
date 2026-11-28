@@ -13,7 +13,8 @@ window.MultiplayerGame = (function() {
 	const bestial_lizardSprite = Monster(ctx, 300, 300, "bestial_lizard");
     const skill = Skill(ctx, 200, 400, "skill_circle");
     const fireballSprite = Fireball(ctx, 0, 0, "skill_fireball");
-	const laserSprite = Laserbeam(ctx, 0, 0, "skill_laserbeam");
+    const laserSprite = Laserbeam(ctx, 128, 0, "skill_laserbeam");
+    const encounter = EncounterSprites(ctx);
     const playerColors = ["#68dfff", "#ffd166"];
     const playerPanels = Array.from(document.querySelectorAll(".player-status"), (card) => ({
         card,
@@ -253,6 +254,7 @@ window.MultiplayerGame = (function() {
     }
 
     function start(initialState, playerId) {
+        encounter.reset();
         myId = playerId;
         world = initialState.world;
         playerIds = Object.keys(initialState.players);
@@ -345,11 +347,13 @@ window.MultiplayerGame = (function() {
 				ctx.fill();
 			}
 		}
-		
-
+        encounter.draw(state, now);
+        ctx.fillStyle = "white";
+        ctx.font = "12px Arial";
         for (const [id, player] of Object.entries(players)) {
             const character = gameCharacters[id];
             if (player.skillType === "circle" && player.skillActive) {
+                skill.setScale(4.5 * player.circleRadius / 75);
                 skill.setXY(player.x, player.y);
                 skill.update(now);
                 skill.draw();
@@ -367,19 +371,16 @@ window.MultiplayerGame = (function() {
 
 				ctx.restore();
             }
-			if (player.skillType === "laserbeam" && player.laserActive && player.hp > 0) {
-				const angle = player.laserAngle || 0;
-
-				ctx.save();
-				ctx.translate(player.x, player.y);
-				ctx.rotate(angle);
-
-				laserSprite.setXY(128, 0);
-				laserSprite.update(now);
-				laserSprite.draw();
-
-				ctx.restore();
-			}
+            if (player.laserActive && player.hp > 0) {
+                laserSprite.update(now);
+                for (const angle of player.laserAngles) {
+                    ctx.save();
+                    ctx.translate(player.x, player.y);
+                    ctx.rotate(angle);
+                    laserSprite.draw();
+                    ctx.restore();
+                }
+            }
             if (player.direction !== 0) {
                 character.move(spriteDirections[player.direction]);
             } else {
