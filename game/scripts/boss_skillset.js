@@ -12,7 +12,7 @@ const BossSkillset = function(ctx) {
     function draw(laserballs, arms, now) {
         laserball.update(now);
         for (const projectile of laserballs) {
-            laserball.setXY(projectile.x, projectile.y).draw();
+            laserball.setScale(projectile.scale).setXY(projectile.x, projectile.y).draw();
         }
 
         arm.update(now);
@@ -20,6 +20,7 @@ const BossSkillset = function(ctx) {
             ctx.save();
             ctx.translate(projectile.x, projectile.y);
             ctx.rotate(Math.atan2(projectile.dy, projectile.dx));
+            ctx.scale(projectile.scale, projectile.scale);
             arm.draw();
             ctx.restore();
         }

@@ -5,6 +5,11 @@
 body {
     margin: 0;
     padding: 0;
+    background-color: #25492f;
+    background-image: linear-gradient(#10201770, #10201795), url("arena-background.webp");
+    background-position: center;
+    background-size: cover;
+    background-attachment: fixed;
 }
 
 button {
@@ -68,7 +73,7 @@ form button {
  */
 
 #game-room-area {
-    width: 100vw;
+    width: 100%;
     height: 100vh;
     padding: 0;
 }
@@ -86,8 +91,21 @@ form button {
 }
 
 #signin-form, #register-form {
-    width: 50%;
-    min-width: 400px;
+    box-sizing: border-box;
+    width: min(440px, 100%);
+    border: 1px solid #dce9db6b;
+    border-radius: 12px;
+    background-color: #13251df2;
+    color: #f6fff6;
+}
+
+#game-room-start-page .title, .match-room-shell .title, .match-room-greeting {
+    color: #f6fff6;
+    text-shadow: 0 2px 8px #0a1a11;
+}
+
+#game-room-start-page .title {
+    font-size: clamp(32px, 8vw, 60px);
 }
 
 /* Match room layout */

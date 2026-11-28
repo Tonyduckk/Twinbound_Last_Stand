@@ -5,13 +5,14 @@ const COMMON_UPGRADES = [
 ];
 
 const SPECIAL_UPGRADES = [
-    { title: "Max Health", detail: "+1 max HP and heal 1", stat: "maxHp", amount: 1, limit: 3 },
-    { title: "Auto Attack", detail: "+25% base auto damage", stat: "autoAttackMultiplier", amount: 0.25, limit: 3 },
-    { title: "Skill Level", detail: "+1 skill level", stat: "skillLevel", amount: 1, limit: 3 }
+    { title: "Max Health", detail: "+1 max HP and heal 1", stat: "maxHp", amount: 1, limit: 5 },
+    { title: "Auto Attack", stat: "autoAttackLevel", amount: 1, limit: 4 }
 ];
 
-const LASER_UPGRADE = {
-    title: "Auto Attack", detail: "+1 laser in a random direction", stat: "laserAngles", limit: 3
+const AUTO_ATTACK_DETAILS = {
+    melee: "Wider strikes and more damage",
+    cone: "+1 fireball and more damage",
+    laser: "+1 beam in a new direction and more damage"
 };
 
 function takeRandom(options) {
@@ -22,12 +23,12 @@ function takeRandom(options) {
 function rollUpgradeOptions(counts, character) {
     const available = ({ stat, limit = Infinity }) => (counts[stat] || 0) < limit;
     const common = COMMON_UPGRADES.filter(available);
-    const special = SPECIAL_UPGRADES.map((upgrade) =>
-        character === "laser" && upgrade.stat === "autoAttackMultiplier" ? LASER_UPGRADE : upgrade
-    ).filter(available);
+    const special = SPECIAL_UPGRADES.filter(available);
     const options = [takeRandom(common), takeRandom(common)];
     // The nine level-ups from Lv. 1 to Lv. 10 fit the nine special selections.
-    options.splice(Math.floor(Math.random() * 3), 0, takeRandom(special));
+    const upgrade = takeRandom(special);
+    const detail = upgrade.stat === "autoAttackLevel" ? AUTO_ATTACK_DETAILS[character] : upgrade.detail;
+    options.splice(Math.floor(Math.random() * 3), 0, { ...upgrade, detail });
     return options;
 }
 

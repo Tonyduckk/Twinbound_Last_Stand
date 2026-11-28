@@ -184,6 +184,11 @@ function registerMatchRooms(io) {
             if (match && match.id === matchId) match.game.toggleGodMode(socket.id);
         });
 
+        socket.on("activate_skill", (matchId) => {
+            const match = currentRoom()?.match;
+            if (match && match.id === matchId) match.game.activateSkill(socket.id);
+        });
+
         socket.on("select_upgrade", (matchId, level, optionIndex, reply) => {
             const match = currentRoom()?.match;
             if (!match || match.id !== matchId) {

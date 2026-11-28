@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>The Game Room</title>
+    <title>Twinbound: Last Stand</title>
     <script src="scripts/jquery.min.js"></script>
     <link href="style.css" rel="stylesheet">
 </head>
@@ -15,7 +15,7 @@
         <div id="game-room-start-page">
             <div class="row">
                 <div class="col">
-                    <div class="title">The Game Room</div>
+                    <div class="title">Twinbound: Last Stand</div>
                     <div class="row">
                         <button id="start-signin-button">Sign In</button>
                         <button id="start-register-button">Register</button>
@@ -30,9 +30,6 @@
                 <form id="register-form" class="col">
                     <div class="subtitle">Register</div>
                     <input id="register-username" maxlength="10" placeholder="Enter your username"></input>
-                    <select id="register-avatar">
-                        <option class="placeholder" value="">Select your avatar</option>
-                    </select>
                     <input id="register-name" maxlength="16" placeholder="Enter your name"></input>
                     <input id="register-password" type="password" placeholder="Enter your password"></input>
                     <input id="register-confirm" type="password" placeholder="Enter your password again"></input>
@@ -68,7 +65,6 @@
 
                 <p class="match-room-greeting">
                     Hello
-                    <span id="game-room-user-avatar">avatar</span>
                     <span id="game-room-user-name">name</span>!
                 </p>
 
@@ -98,7 +94,7 @@
                         </select>
                         <div id="character-intro" aria-live="polite">
                             <p id="character-attack"></p>
-                            <p><strong>Planned active skill</strong> <span id="character-active"></span></p>
+                            <p><strong>Active skill (Space)</strong> <span id="character-active"></span></p>
                         </div>
 
                         <div class="match-room-actions">
@@ -130,11 +126,11 @@
         <h2 id="how-to-play-title">How to Play</h2>
         <ul>
             <li>Create or join a room, choose a character, and both press Ready.</li>
-            <li>Move with the arrow keys. Hold two adjacent arrows to move diagonally. Your character attacks automatically.</li>
-            <li>Defeat monsters to score points. Collect their gems for character XP and pick up skill stations to increase skill damage.</li>
-            <li>Leveling up restores one heart. Press <kbd>Q</kbd>, <kbd>W</kbd>, or <kbd>E</kbd> to choose an upgrade. Each Auto Attack upgrade gives the Laser character one extra beam.</li>
+            <li>Move with the arrow keys. Hold two adjacent arrows to move diagonally. Your character attacks automatically. Press <kbd>Space</kbd> to use its active skill, which has a 15-second cooldown after it ends.</li>
+            <li>Defeat monsters to score points and collect their gems for character XP. Pick up stations to raise your Auto Attack level.</li>
+            <li>Leveling up restores one heart. Press <kbd>1</kbd>, <kbd>2</kbd>, or <kbd>3</kbd> to choose an upgrade. You can choose Auto Attack up to four times and Max Health up to five times.</li>
             <li>Stand together inside a chest's ring for one second to gain one character level each. Follow the teammate arrow or check the minimap to find each other.</li>
-            <li>The Golem appears with 60 seconds left. Defeat it before the timer ends, or your team loses. Press <kbd>G</kbd> to toggle God Mode.</li>
+            <li>Watch for the red ring at the center five seconds before the Golem arrives. Defeat it before time runs out. Landing the final hit doubles your score. Your team loses if both players fall or the Golem survives. Press <kbd>G</kbd> to toggle God Mode.</li>
         </ul>
         <form method="dialog">
             <button type="submit" autofocus>Got it</button>
@@ -143,9 +139,8 @@
 
     <!-- JavaScript files for the game room -->
     <script src="/socket.io/socket.io.js"></script>
-    <script src="scripts/avatar.js"></script>
     <script src="scripts/tab_session.js"></script>
-    <script src="scripts/match_room.js?v=2"></script>
+    <script src="scripts/match_room.js?v=3"></script>
     <script src="scripts/game_room.js"></script>
 
     <!-- Initialize the game room -->

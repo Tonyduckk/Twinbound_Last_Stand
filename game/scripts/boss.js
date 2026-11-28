@@ -22,7 +22,7 @@ const Boss = function(ctx) {
         ctx.save();
         ctx.translate(golem.x, golem.y);
         ctx.scale(golem.facingLeft ? -1 : 1, 1);
-        sprite.update(now).draw();
+        sprite.setScale(golem.scale).update(now).draw();
         ctx.restore();
     }
 

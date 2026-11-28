@@ -27,8 +27,9 @@ npm start
 
 ## 遊玩
 
-用方向鍵移動，收集寶石升級。近戰角色會自動造成範圍傷害，法師朝移動方向發射火球，激光角色每選一次 Auto Attack 就會增加一條激光。剩下 60 秒時會出現 Boss，倒數結束前擊敗 Boss 才算勝利。兩人同時倒下或時間到仍未擊敗 Boss 就會落敗。
-結算會顯示雙方分數。按 Back to Match Room 留房再玩，或按 Return to Rooms 離開房間。
+用方向鍵移動，按 `Space` 施放主動技能。每位玩家起始有五顆心。寶石提供人物經驗，技能站和升級選單的 Auto Attack 都會提高自動攻擊等級。升級時用 `1`、`2`、`3` 選擇，Auto Attack 最多選四次，Max Health 最多選五次。
+倒數到 1:05 時，地圖中央會亮起 Boss 降臨提示，五秒後 Boss 會在紅圈出現。倒數結束前擊敗 Boss 才算勝利。兩人都倒下或 Boss 撐到時間結束就會落敗。
+結算會顯示雙方分數、人物等級和自動攻擊等級。按 Back to Match Room 留房再玩，或按 Return to Rooms 離開房間。
 房間會保留各人的角色選擇。每位玩家的鏡頭會跟隨自己選擇的角色，角色身邊的箭頭會指向隊友。
 
-每次登入都有獨立的 session cookie，分頁只記住自己使用哪一個 session。五分鐘 session 時限及記憶體儲存沿用 Lab 5，所以 server 重啟後需重新登入。
+每次登入都有獨立的 session cookie，分頁只記住自己使用哪一個 session。Session 時限為十分鐘，server 重啟後需重新登入。

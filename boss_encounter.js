@@ -1,12 +1,18 @@
 const BOSS_WINDOW_SECONDS = 60;
+const BOSS_WARNING_SECONDS = 5;
 const BOSS_ATTACK_INTERVAL = 2000;
+const BOSS_SCALE = 6;
+const BOSS_MAX_HP = 300;
+const BOSS_RANGE_MULTIPLIER = 1.5;
+const ZONE_ANIMATION_MS = 800;
 const BOSS_ATTACKS = [
     { name: "waterzone", animationMs: 700 },
     { name: "laserball", animationMs: 800 },
     { name: "arm", animationMs: 900 }
 ];
 
-function createBossEncounter(players, { randomizePosition, moveEntity, damagePlayer }) {
+function createBossEncounter(players, { world, moveEntity, damagePlayer, isKnockedBack = () => false }) {
+    const landing = { x: world.width / 2, y: world.height / 2, radius: 40 * BOSS_SCALE };
     const witches = [];
     const golems = [];
     let bossSpawned = false;
@@ -39,43 +45,40 @@ function createBossEncounter(players, { randomizePosition, moveEntity, damagePla
         moveEntity(enemy, dx * step / distance, dy * step / distance, radius);
     }
 
-    function makeZone(target, now, radius) {
+    function makeZone(target, now, radius, warningMs) {
         return {
             id: nextZoneId++, x: target.x, y: target.y, radius,
-            createdAt: now, phase: "warning", hitPlayers: new Set()
+            animationAt: now + warningMs,
+            resolvesAt: now + warningMs + ZONE_ANIMATION_MS
         };
     }
 
-    function updateZones(zones, now, warningMs) {
+    function updateZones(zones, now) {
         return zones.filter((zone) => {
-            const age = now - zone.createdAt;
-            if (age < warningMs) return true;
-            if (age >= warningMs + 800) return false;
-
-            zone.phase = "attack";
+            if (now < zone.resolvesAt) return true;
             for (const player of players) {
-                if (player.hp === 0 || zone.hitPlayers.has(player)) continue;
-                if (Math.hypot(player.x - zone.x, player.y - zone.y) >= zone.radius) continue;
-                zone.hitPlayers.add(player);
-                damagePlayer(player);
+                if (Math.hypot(player.x - zone.x, player.y - zone.y) < zone.radius) damagePlayer(player, now);
             }
-            return true;
+            return false;
         });
     }
 
     function makeProjectile(enemy, angle) {
-        return { x: enemy.x, y: enemy.y, dx: Math.cos(angle), dy: Math.sin(angle), distance: 0 };
+        return { x: enemy.x, y: enemy.y, dx: Math.cos(angle), dy: Math.sin(angle), distance: 0, scale: BOSS_RANGE_MULTIPLIER };
     }
 
-    function updateProjectiles(projectiles, step, range, radius) {
+    function updateProjectiles(projectiles, now, step, baseRange, baseRadius) {
+        const range = baseRange * BOSS_RANGE_MULTIPLIER;
+        const radius = baseRadius * BOSS_RANGE_MULTIPLIER;
         return projectiles.filter((projectile) => {
-            projectile.x += projectile.dx * step;
-            projectile.y += projectile.dy * step;
-            projectile.distance += step;
+            const travel = Math.min(step, range - projectile.distance);
+            projectile.x += projectile.dx * travel;
+            projectile.y += projectile.dy * travel;
+            projectile.distance += travel;
             const target = players.find((player) => player.hp > 0 &&
                 Math.hypot(player.x - projectile.x, player.y - projectile.y) < radius);
             if (target) {
-                damagePlayer(target);
+                damagePlayer(target, now);
                 return false;
             }
             return projectile.distance < range;
@@ -89,56 +92,65 @@ function createBossEncounter(players, { randomizePosition, moveEntity, damagePla
         golem.attackUntil = now + animationMs;
         golem.nextAttackAt = now + BOSS_ATTACK_INTERVAL;
         golem.facingLeft = target.x < golem.x;
-
+        golem.aimAngle = Math.atan2(target.y - golem.y, target.x - golem.x);
         if (name === "waterzone") {
-            waterZones.push(makeZone(target, now, 50));
-        } else if (name === "laserball") {
+            waterZones.push(makeZone(target, now, 50 * BOSS_RANGE_MULTIPLIER, 2000));
+        }
+    }
+
+    function finishBossCast(golem) {
+        if (golem.attack === "laserball") {
             for (let index = 0; index < 8; index++) {
                 laserballProjectiles.push(makeProjectile(golem, index * Math.PI / 4));
             }
-        } else {
-            armProjectiles.push(makeProjectile(golem, Math.atan2(target.y - golem.y, target.x - golem.x)));
+        } else if (golem.attack === "arm") {
+            armProjectiles.push(makeProjectile(golem, golem.aimAngle));
         }
+        golem.attack = "idle";
     }
 
     function update(now, timeLeft, elapsedSeconds) {
         if (!bossSpawned && timeLeft <= BOSS_WINDOW_SECONDS && players.some((player) => player.hp > 0)) {
             const golem = {
-                type: "golem", x: 0, y: 0, hps: 300, speed: 80, attack: "idle", castId: 0,
+                ...landing, scale: BOSS_SCALE, hps: BOSS_MAX_HP, maxHp: BOSS_MAX_HP, attack: "idle", castId: 0,
                 attackUntil: 0, nextAttackAt: now + BOSS_ATTACK_INTERVAL, facingLeft: false
             };
-            randomizePosition(golem, 40);
             golems.push(golem);
             bossSpawned = true;
         }
 
         for (const witch of witches) {
+            if (isKnockedBack(witch)) continue;
             const target = nearestPlayer(witch);
             if (!target) continue;
             approach(witch, target, elapsedSeconds, 200, 12);
             if (now - witch.lastAttack < 9000) continue;
             witch.lastAttack = now;
-            lightningZones.push(makeZone(target, now, 45));
+            lightningZones.push(makeZone(target, now, 45, 2400));
         }
 
         for (const golem of golems) {
+            if (golem.attack !== "idle" && now >= golem.attackUntil) finishBossCast(golem);
             const target = nearestPlayer(golem);
-            if (!target) continue;
-            approach(golem, target, elapsedSeconds, 120, 40);
-            if (now >= golem.nextAttackAt) castBossAttack(golem, target, now);
-            else if (now >= golem.attackUntil) golem.attack = "idle";
+            if (target && now >= golem.nextAttackAt) castBossAttack(golem, target, now);
         }
 
-        lightningZones = updateZones(lightningZones, now, 2400);
-        waterZones = updateZones(waterZones, now, 2000);
-        laserballProjectiles = updateProjectiles(laserballProjectiles, 4, 220, 18);
-        armProjectiles = updateProjectiles(armProjectiles, 5, 300, 22);
+        lightningZones = updateZones(lightningZones, now);
+        waterZones = updateZones(waterZones, now);
+        laserballProjectiles = updateProjectiles(laserballProjectiles, now, 4, 220, 18);
+        armProjectiles = updateProjectiles(armProjectiles, now, 5, 300, 22);
     }
 
-    function snapshot() {
-        const visibleZone = ({ id, x, y, radius, phase }) => ({ id, x, y, radius, phase });
+    function snapshot(now, timeLeft) {
+        const visibleZone = ({ id, x, y, radius, animationAt }) => ({
+            id, x, y, radius, phase: now >= animationAt ? "attack" : "warning"
+        });
+        const seconds = timeLeft - BOSS_WINDOW_SECONDS;
+        const bossLanding = !bossSpawned && seconds > 0 && seconds <= BOSS_WARNING_SECONDS ? {
+            ...landing, seconds
+        } : null;
         return {
-            witches, boss_golem: golems, lightningZones: lightningZones.map(visibleZone),
+            bossLanding, witches, boss_golem: golems, lightningZones: lightningZones.map(visibleZone),
             waterZones: waterZones.map(visibleZone), laserballProjectiles, armProjectiles
         };
     }

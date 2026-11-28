@@ -1,4 +1,4 @@
-const MagicCircle = function(ctx, image, width, height, groundOffset) {
+const MagicCircle = function(ctx, { image, width, height, groundOffset, baseRadius }) {
     const tile = { x: 0, width, height, count: 8, timing: 100 };
     const sequences = {
         warning: { ...tile, y: 0, loop: true },
@@ -17,7 +17,8 @@ const MagicCircle = function(ctx, image, width, height, groundOffset) {
         ctx.beginPath();
         ctx.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
         ctx.stroke();
-        sprite.setXY(zone.x, zone.y - groundOffset).update(now).draw();
+        const scale = zone.radius / baseRadius;
+        sprite.setScale(scale).setXY(zone.x, zone.y - groundOffset * scale).update(now).draw();
     }
 
     return { draw };
