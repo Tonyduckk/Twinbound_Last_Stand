@@ -72,6 +72,13 @@ const Sprite = function(ctx, x, y) {
         scale = value;
         return this;
     };
+	
+	let showShadow = true;
+	
+	const setShadow = function(value) {
+		showShadow = value;
+		return this;
+	};
 
     // This function sets the scaling factor of the sprite shadow.
     // - `value` - The new scaling factor as an object
@@ -162,11 +169,11 @@ const Sprite = function(ctx, x, y) {
      
     // This function draws the shadow and the sprite.
     const draw = function() {
-        if (isReady()) {
-            drawShadow();
-            drawSprite();
-        }
-        return this;
+		if (isReady()) {
+			if (showShadow) drawShadow();
+			drawSprite();
+		}
+		return this;
     };
 
     // This function updates the sprite by moving to the next sprite
@@ -199,6 +206,7 @@ const Sprite = function(ctx, x, y) {
         setXY: setXY,
         setSequence: setSequence,
         setScale: setScale,
+		setShadow: setShadow,
         setShadowScale: setShadowScale,
         getDisplaySize: getDisplaySize,
         getBoundingBox: getBoundingBox,

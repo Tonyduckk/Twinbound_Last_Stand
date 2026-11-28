@@ -1,12 +1,18 @@
 // Adapted from HW6e/game.js. Each Match Room owns one game instance.
 const { WORLD, TERRAIN } = require("./match_map");
+const rollUpgradeOptions = require("./level_upgrades");
 
-const GAME_DURATION = 20000;
+const GAME_DURATION = 60000;
 const UPDATE_INTERVAL = 10;
 const SKILL_TICK_INTERVAL = 100;
+const SKILL_COOLDOWN = 2000;
 const MOVE_SPEED = 360;
 const MONSTER_SPEED = 120;
-const MOVE_DIRECTIONS = [[0, 0], [-1, 0], [0, -1], [1, 0], [0, 1]];
+const DIAGONAL = Math.SQRT1_2;
+const MOVE_DIRECTIONS = [
+    [0, 0], [-1, 0], [0, -1], [1, 0], [0, 1],
+    [-DIAGONAL, -DIAGONAL], [DIAGONAL, -DIAGONAL], [-DIAGONAL, DIAGONAL], [DIAGONAL, DIAGONAL]
+];
 const EDGE_PADDING = 56;
 const PLAYER_MAX_HP = 3;
 const PLAYER_MAX_LEVEL = 10;
@@ -14,15 +20,20 @@ const XP_PER_LEVEL = 10;
 const PLAYER_RADIUS = 18;
 const MONSTER_RADIUS = 12;
 const MONSTER_STOP_DISTANCE = PLAYER_RADIUS + MONSTER_RADIUS;
-const GEM_RADIUS = 10;
+//const GEM_RADIUS = 10;
 const MUD_SLOW_PERCENT = 20;
 const MUD_SPEED_MULTIPLIER = 1 - MUD_SLOW_PERCENT / 100;
-const FIREBALL_STEP = 12;
+const FIREBALL_STEP = 18;
+const CHEST_HOLD_TIME = 1000;
+const GOD_MODE_MOVE_SPEED = 1080;
+const GOD_MODE_ATTACK_DAMAGE = 10;
+const GOD_MODE_ATTACK_RATE = 5;
 
 const SOLIDS = TERRAIN.filter(({ type }) => type === "pond" || type === "rock");
 const MUD_PATCHES = TERRAIN.filter(({ type }) => type === "mud");
 const CACTI = TERRAIN.filter(({ type }) => type === "cactus");
 const STATIONS = TERRAIN.filter(({ type }) => type === "station");
+const CHESTS = TERRAIN.filter(({ type }) => type === "chest");
 
 function touches(x, y, radius, feature) {
     const dx = (x - feature.x) / (feature.radiusX + radius);
@@ -38,24 +49,59 @@ function xpForNextLevel(level) {
     return level < PLAYER_MAX_LEVEL ? level * XP_PER_LEVEL : 0;
 }
 
+function offerNextUpgrade(player) {
+    if (player.upgradeOffer || player.nextUpgradeLevel > player.characterLevel) return;
+    player.upgradeOffer = {
+        level: player.nextUpgradeLevel,
+        options: rollUpgradeOptions(player.upgradeCounts)
+    };
+}
+
+function levelUp(player) {
+    if (player.characterLevel >= PLAYER_MAX_LEVEL) return;
+    player.characterLevel++;
+    player.hp = Math.min(player.maxHp, player.hp + 1);
+    if (player.characterLevel === PLAYER_MAX_LEVEL) player.xp = 0;
+    offerNextUpgrade(player);
+}
+
 function gainExperience(player) {
     const requiredXp = xpForNextLevel(player.characterLevel);
     if (requiredXp === 0) return;
     player.xp++;
     if (player.xp >= requiredXp) {
         player.xp -= requiredXp;
-        player.characterLevel++;
+        levelUp(player);
     }
 }
 
 function moveEntity(entity, dx, dy, radius) {
-    const multiplier = isOnMud(entity) ? MUD_SPEED_MULTIPLIER : 1;
-    const x = Math.max(EDGE_PADDING, Math.min(WORLD.width - EDGE_PADDING, entity.x + dx * multiplier));
-    if (!SOLIDS.some((solid) => touches(x, entity.y, radius, solid))) entity.x = x;
+    // Bound each movement step so boosted players still collide with terrain.
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 12));
+    for (let step = 0; step < steps; step++) {
+        const multiplier = (isOnMud(entity) ? MUD_SPEED_MULTIPLIER : 1) / steps;
+        const x = Math.max(EDGE_PADDING, Math.min(WORLD.width - EDGE_PADDING, entity.x + dx * multiplier));
+        if (!SOLIDS.some((solid) => touches(x, entity.y, radius, solid))) entity.x = x;
 
-    // Diagonal monster movement can slide along a solid surface one axis at a time.
-    const y = Math.max(EDGE_PADDING, Math.min(WORLD.height - EDGE_PADDING, entity.y + dy * multiplier));
-    if (!SOLIDS.some((solid) => touches(entity.x, y, radius, solid))) entity.y = y;
+        // Resolve the axes separately to let diagonal movement slide along surfaces.
+        const y = Math.max(EDGE_PADDING, Math.min(WORLD.height - EDGE_PADDING, entity.y + dy * multiplier));
+        if (!SOLIDS.some((solid) => touches(entity.x, y, radius, solid))) entity.y = y;
+    }
+}
+
+function attackRate(player) {
+    return player.godMode ? GOD_MODE_ATTACK_RATE : player.attackFrequency;
+}
+
+function damagePlayer(player) {
+    if (player.hp === 0 || player.godMode) return;
+    player.hp--;
+    if (player.hp === 0) {
+        player.direction = 0;
+        player.skillActiveUntil = 0;
+        player.fireballs = [];
+        player.laserActive = false;
+    }
 }
 
 function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
@@ -68,22 +114,46 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
         characterLevel: 1,
         xp: 0,
         hp: PLAYER_MAX_HP,
+        maxHp: PLAYER_MAX_HP,
+        attackBonus: 0,
+        attackFrequency: 1,
+        moveSpeedMultiplier: 1,
+        autoAttackMultiplier: 1,
+        upgradeCounts: {},
+        nextUpgradeLevel: 2,
+        upgradeOffer: null,
+        godMode: false,
         touchingCactus: false,
         skillLevel: 1,
         direction: 0,
         lastDirection: 3,
         lastSkillTime: 0,
+        nextSkillTick: 0,
         skillActiveUntil: 0,
-        skillType: player.character === "melee" ? "circle" : "fireball",
-        fireballs: []
+        skillType: player.character === "melee" ? "circle" 
+				 : player.character === "cone" ? "fireball"
+				 : player.character === "laser" ? "laserbeam"
+				 : "circle",
+        fireballs: [],
+		laserActive: false,
+		lastContactDamage: 0
     }]));
-    const gem = {};
-    const monster = { hps: 15 };
+    let gems = [];
+    //const monster = { hps: 15 };
+	//const occultist = { x: 300, y: 300, hps: 10 };
+	let monsters = [];
+	let occultists = [];
+	let bestiall_lizards = [];
+	let lastSpawnTime = 0;
+	//let occultistProjectile = null;
+	let occultistProjectiles = [];
+	const SAFETY_DISTANCE = 180;
+	
     const availableStations = new Set(STATIONS);
+    const chests = CHESTS.map((feature) => ({ feature, holdStartedAt: null, opened: false }));
     let timer = null;
     let gameStartTime = 0;
     let lastUpdate = 0;
-    let nextSkillTick = 0;
     let timeLeft = GAME_DURATION / 1000;
 
     function randomizePosition(entity, radius) {
@@ -92,11 +162,11 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
             entity.y = EDGE_PADDING + Math.random() * (WORLD.height - EDGE_PADDING * 2);
         } while (TERRAIN.some((feature) => touches(entity.x, entity.y, radius, feature)));
     }
-
+	/*
     function randomMonster() {
         randomizePosition(monster, MONSTER_RADIUS);
         monster.hps = 15;
-    }
+    }*/
 
     function snapshot(now) {
         const visiblePlayers = Object.fromEntries(Object.entries(players).map(([id, player]) => [id, {
@@ -109,14 +179,25 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
             xp: player.xp,
             xpToNextLevel: xpForNextLevel(player.characterLevel),
             hp: player.hp,
+            maxHp: player.maxHp,
+            upgradeOffer: player.hp > 0 ? player.upgradeOffer : null,
+            godMode: player.godMode,
             skillLevel: player.skillLevel,
             slowPercent: player.hp > 0 && isOnMud(player) ? MUD_SLOW_PERCENT : 0,
             direction: player.direction,
             skillType: player.skillType,
             skillActive: now < player.skillActiveUntil,
-            fireballs: player.fireballs
+            fireballs: player.fireballs,
+			laserActive: player.laserActive,
+			laserAngle: player.laserAngle || 0
         }]));
-        return { players: visiblePlayers, gem, monster, stationIds: Array.from(availableStations, (station) => station.id) };
+        const chestStates = Object.fromEntries(chests.map(({ feature, holdStartedAt, opened }) => [
+            feature.id,
+            { opened, progress: holdStartedAt === null ? 0 : Math.min(1, (now - holdStartedAt) / CHEST_HOLD_TIME) }
+        ]));
+        return { players: visiblePlayers, gems, monsters, occultists, chests: chestStates,
+				 occultistProjectiles, bestiall_lizards,
+				 stationIds: Array.from(availableStations, (station) => station.id)};
     }
 
     function move(playerId, direction) {
@@ -126,21 +207,60 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
         if (direction !== 0) players[playerId].lastDirection = direction;
     }
 
-    function movePlayers(distance) {
+    function toggleGodMode(playerId) {
+        if (timer === null || !Object.hasOwn(players, playerId)) return;
+        const player = players[playerId];
+        if (player.hp === 0) return;
+        player.godMode = !player.godMode;
+        player.nextSkillTick = Date.now() + SKILL_TICK_INTERVAL / attackRate(player);
+    }
+
+    function selectUpgrade(playerId, level, optionIndex) {
+        if (timer === null || !Object.hasOwn(players, playerId)) return;
+        const player = players[playerId];
+        const offer = player.upgradeOffer;
+        if (player.hp === 0 || !offer || offer.level !== level) return;
+        if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= offer.options.length) return;
+
+        const { stat, amount, title } = offer.options[optionIndex];
+        player[stat] += amount;
+        if (stat === "maxHp") player.hp = Math.min(player.maxHp, player.hp + 1);
+        player.upgradeCounts[stat] = (player.upgradeCounts[stat] || 0) + 1;
+        player.nextUpgradeLevel++;
+        player.upgradeOffer = null;
+        offerNextUpgrade(player);
+        return { title, savedForNormal: player.godMode };
+    }
+
+    function updateChests(now) {
+        const participants = Object.values(players);
+        for (const chest of chests) {
+            if (chest.opened) continue;
+            const together = participants.length === 2 && participants.every((player) =>
+                player.hp > 0 && touches(player.x, player.y, 0, chest.feature));
+            if (!together) {
+                chest.holdStartedAt = null;
+                continue;
+            }
+            chest.holdStartedAt ??= now;
+            if (now - chest.holdStartedAt < CHEST_HOLD_TIME) continue;
+            chest.opened = true;
+            for (const player of participants) levelUp(player);
+        }
+    }
+
+    function movePlayers(elapsedSeconds) {
         for (const player of Object.values(players)) {
             if (player.hp === 0) continue;
             const [dx, dy] = MOVE_DIRECTIONS[player.direction];
-            moveEntity(player, dx * distance, dy * distance, PLAYER_RADIUS);
+            const speed = player.godMode ? GOD_MODE_MOVE_SPEED : MOVE_SPEED * player.moveSpeedMultiplier;
+            const step = speed * elapsedSeconds;
+            moveEntity(player, dx * step, dy * step, PLAYER_RADIUS);
 
             const touchingCactus = CACTI.some((cactus) => touches(player.x, player.y, PLAYER_RADIUS, cactus));
-            if (touchingCactus && !player.touchingCactus) player.hp--;
+            if (touchingCactus && !player.touchingCactus) damagePlayer(player);
             player.touchingCactus = touchingCactus;
-            if (player.hp === 0) {
-                player.direction = 0;
-                player.skillActiveUntil = 0;
-                player.fireballs = [];
-                continue;
-            }
+            if (player.hp === 0) continue;
 
             for (const station of availableStations) {
                 if (!touches(player.x, player.y, PLAYER_RADIUS, station)) continue;
@@ -148,35 +268,202 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
                 player.skillLevel++;
             }
 
-            if (Math.hypot(player.x - gem.x, player.y - gem.y) < 35) {
-                gainExperience(player);
-                randomizePosition(gem, GEM_RADIUS);
-            }
+            gems = gems.filter(gem => {
+				if (Math.hypot(player.x - gem.x, player.y - gem.y) < 35) {
+					gainExperience(player);
+					return false;
+				}
+				return true;
+			});
         }
     }
+	
+	function spawnMonster() {
+		const roll = Math.random();
+		let type, hps, speed;
 
-    function moveMonster(elapsedSeconds) {
-        let target;
-        let distance = Infinity;
+		if (roll < 0.5) {
+			type = "goblin";
+			hps = 15;
+			speed = MONSTER_SPEED;
+		} else if (roll < 0.8) {
+			type = "occultist";
+			hps = 10;
+			speed = MONSTER_SPEED;
+		} else {
+			type = "bestiallizard";
+			hps = 40;
+			speed = 70;
+		}
+
+		const entity = {
+			x: 0, y: 0,
+			hps,
+			type,
+			speed,
+			lastAttack: 0
+		};
+		randomizePosition(entity, MONSTER_RADIUS);
+
+		if (type === "goblin") monsters.push(entity);
+		else if (type === "occultist") occultists.push(entity);
+		else bestiall_lizards.push(entity);
+	}
+	/*
+	function updateSpawning(now) {
+		if (now - lastSpawnTime >= 2000) {
+			lastSpawnTime = now;
+			spawnMonster();
+		}
+	}*/
+	function updateSpawning(now) {
+		const elapsed = (now - gameStartTime) / 1000;
+		const spawnInterval = Math.max(500, 2200 / Math.pow(1 + elapsed / 25, 1.4));
+
+		if (now - lastSpawnTime >= spawnInterval) {
+			lastSpawnTime = now;
+			spawnMonster();
+		}
+	}
+
+    function moveAllMonsters(elapsedSeconds) {
+		for (const m of monsters) {
+			let target;
+			let distance = Infinity;
+			for (const player of Object.values(players)) {
+				if (player.hp === 0) continue;
+				const d = Math.hypot(player.x - m.x, player.y - m.y);
+				if (d < distance) {
+					target = player;
+					distance = d;
+				}
+			}
+			if (!target || distance <= MONSTER_STOP_DISTANCE) continue;
+
+			const step = Math.min(MONSTER_SPEED * elapsedSeconds, distance - MONSTER_STOP_DISTANCE);
+			moveEntity(m,
+				(target.x - m.x) * step / distance,
+				(target.y - m.y) * step / distance,
+				MONSTER_RADIUS);
+		}
+
+		for (const o of occultists) {
+			let target;
+			let distance = Infinity;
+			for (const player of Object.values(players)) {
+				if (player.hp === 0) continue;
+				const d = Math.hypot(player.x - o.x, player.y - o.y);
+				if (d < distance) {
+					target = player;
+					distance = d;
+				}
+			}
+			if (!target) continue;
+
+			if (distance > SAFETY_DISTANCE) {
+				const step = Math.min(MONSTER_SPEED * elapsedSeconds, distance - SAFETY_DISTANCE);
+				moveEntity(o,
+					(target.x - o.x) * step / distance,
+					(target.y - o.y) * step / distance,
+					MONSTER_RADIUS);
+			}
+		}
+		
+		for (const l of bestiall_lizards) {
+			let target;
+			let distance = Infinity;
+			for (const player of Object.values(players)) {
+				if (player.hp === 0) continue;
+				const d = Math.hypot(player.x - l.x, player.y - l.y);
+				if (d < distance) {
+					target = player;
+					distance = d;
+				}
+			}
+			if (!target || distance <= MONSTER_STOP_DISTANCE) continue;
+
+			const step = Math.min(l.speed * elapsedSeconds, distance - MONSTER_STOP_DISTANCE);
+			moveEntity(l,
+				(target.x - l.x) * step / distance,
+				(target.y - l.y) * step / distance,
+				MONSTER_RADIUS);
+		}
+	}
+	
+    function updateContactDamage(now) {
         for (const player of Object.values(players)) {
-            if (player.hp === 0) continue;
-            const distanceToPlayer = Math.hypot(player.x - monster.x, player.y - monster.y);
-            if (distanceToPlayer < distance) {
-                target = player;
-                distance = distanceToPlayer;
+            if (player.hp === 0 || player.godMode || now - player.lastContactDamage < 1000) continue;
+            const touchesGoblin = monsters.some((enemy) =>
+                Math.hypot(player.x - enemy.x, player.y - enemy.y) <= MONSTER_STOP_DISTANCE + 0.001);
+            const touchesLizard = bestiall_lizards.some((enemy) =>
+                Math.hypot(player.x - enemy.x, player.y - enemy.y) < 40);
+            if (touchesGoblin || touchesLizard) {
+                damagePlayer(player);
+                player.lastContactDamage = now;
             }
         }
-        if (!target || distance <= MONSTER_STOP_DISTANCE) return;
-        const step = Math.min(MONSTER_SPEED * elapsedSeconds, distance - MONSTER_STOP_DISTANCE);
-        moveEntity(monster, (target.x - monster.x) * step / distance,
-            (target.y - monster.y) * step / distance, MONSTER_RADIUS);
     }
 
-    function damageMonster(player) {
-        monster.hps -= player.skillLevel;
-        if (monster.hps <= 0) {
-            player.score++;
-            randomMonster();
+	function updateOccultistAttacks(now) {
+		for (const o of occultists) {
+			if (now - o.lastAttack >= 3000) {
+				o.lastAttack = now;
+
+				let target;
+				let distance = Infinity;
+				for (const player of Object.values(players)) {
+					if (player.hp === 0) continue;
+					const d = Math.hypot(player.x - o.x, player.y - o.y);
+					if (d < distance) {
+						target = player;
+						distance = d;
+					}
+				}
+
+				if (target && distance > 0) {
+					occultistProjectiles.push({
+						x: o.x,
+						y: o.y,
+						startX: o.x,
+						startY: o.y,
+						dx: (target.x - o.x) / distance,
+						dy: (target.y - o.y) / distance
+					});
+				}
+			}
+		}
+		occultistProjectiles = occultistProjectiles.filter(proj => {
+			proj.x += proj.dx * 3;
+			proj.y += proj.dy * 3;
+
+			for (const player of Object.values(players)) {
+				if (player.hp > 0 && Math.hypot(player.x - proj.x, player.y - proj.y) < 25) {
+					damagePlayer(player);
+					return false;
+				}
+			}
+			const traveled = Math.hypot(proj.x - proj.startX, proj.y - proj.startY);
+			return traveled < 300;
+		});
+	}
+	
+	function dropGem(x, y) {
+		gems.push({ x, y, id: Date.now() + Math.random() });
+	}
+
+    function damageAllMonsters(player, x, y, range) {
+        const damage = player.godMode ? GOD_MODE_ATTACK_DAMAGE :
+            (player.skillLevel + player.attackBonus) * player.autoAttackMultiplier;
+        for (const enemies of [monsters, occultists, bestiall_lizards]) {
+            for (let index = enemies.length - 1; index >= 0; index--) {
+                const enemy = enemies[index];
+                if (Math.hypot(x - enemy.x, y - enemy.y) >= range) continue;
+                enemy.hps -= damage;
+                if (enemy.hps > 0) continue;
+                dropGem(enemy.x, enemy.y);
+                player.score++;
+                enemies.splice(index, 1);
+            }
         }
     }
 
@@ -186,32 +473,49 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
             fireball.y += fireball.dy * FIREBALL_STEP;
             fireball.distance += FIREBALL_STEP;
 
-            if (Math.hypot(fireball.x - monster.x, fireball.y - monster.y) < 60) {
-                damageMonster(player);
-            }
-            return now - fireball.createdAt < 600 || fireball.distance < fireball.maxDistance;
+            damageAllMonsters(player, fireball.x, fireball.y, 60);
+            return now - fireball.createdAt < 800 && fireball.distance < fireball.maxDistance;
         });
     }
 
     function updateSkills(now) {
         for (const player of Object.values(players)) {
-            if (player.hp === 0) continue;
-            if (now - player.lastSkillTime >= 2000) {
+            if (player.hp === 0 || now < player.nextSkillTick) continue;
+            const rate = attackRate(player);
+            player.nextSkillTick = now + SKILL_TICK_INTERVAL / rate;
+			
+			if (player.skillType === "laserbeam" && !player.laserActive) {
+				player.laserActive = true;
+				player.laserAngle = Math.random() * Math.PI * 2;
+			}
+            if (now - player.lastSkillTime >= SKILL_COOLDOWN / rate) {
                 player.lastSkillTime = now;
                 if (player.skillType === "circle") {
                     player.skillActiveUntil = now + 1000;
-                } else {
-                    const [dx, dy] = MOVE_DIRECTIONS[player.lastDirection];
-                    player.fireballs.push({
-                        x: player.x, y: player.y, dx, dy,
-                        distance: 0, maxDistance: 150, createdAt: now
-                    });
-                }
+                }else if (player.skillType === "fireball") {
+					const [dx, dy] = MOVE_DIRECTIONS[player.lastDirection];
+					player.fireballs.push({
+						x: player.x, y: player.y, dx, dy,
+						distance: 0, maxDistance: 150, createdAt: now
+					});
+				}
             }
-            if (player.skillType === "circle" && now < player.skillActiveUntil &&
-                Math.hypot(player.x - monster.x, player.y - monster.y) < 75) {
-                damageMonster(player);
-            }
+			if (player.skillType === "laserbeam" && player.laserActive) {
+				const angle = player.laserAngle;
+				const beamLength = 256;
+				const steps = 10;
+
+				for (let i = 1; i <= steps; i++) {
+					const dist = (beamLength / steps) * i;
+					const laserX = player.x + Math.cos(angle) * dist;
+					const laserY = player.y + Math.sin(angle) * dist;
+
+					damageAllMonsters(player, laserX, laserY, 30);
+				}
+			}
+			if (player.skillType === "circle" && now < player.skillActiveUntil) {
+				damageAllMonsters(player, player.x, player.y, 75);
+			}
             if (player.skillType === "fireball") updateFireballs(player, now);
         }
     }
@@ -221,9 +525,13 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
         timer = null;
     }
 
-    function finish(finalPlayers) {
+    function finish(now, outcome) {
         stop();
-        emit("game_over", finalPlayers);
+        const results = Object.values(players).map(({ name, score, skillLevel, characterLevel }) => ({
+            name, score, timesRescued: 0, skillLevel, characterLevel
+        }));
+        const elapsedSeconds = Math.floor(Math.min(GAME_DURATION, now - gameStartTime) / 1000);
+        emit("game_over", { players: results, maxLevel: PLAYER_MAX_LEVEL, elapsedSeconds, outcome });
         onFinish();
     }
 
@@ -235,37 +543,40 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
             emit("time_update", timeLeft);
         }
         if (timeLeft === 0) {
-            finish(snapshot(now).players);
+            finish(now, "Win");
             return;
         }
 
         const elapsedSeconds = Math.min(now - lastUpdate, SKILL_TICK_INTERVAL) / 1000;
         lastUpdate = now;
-        movePlayers(MOVE_SPEED * elapsedSeconds);
-        moveMonster(elapsedSeconds);
-
-        if (now >= nextSkillTick) {
-            updateSkills(now);
-            nextSkillTick = now + SKILL_TICK_INTERVAL;
-        }
+        movePlayers(elapsedSeconds);
+		updateSpawning(now);
+		moveAllMonsters(elapsedSeconds);
+		updateContactDamage(now);
+		updateOccultistAttacks(now);
+        updateChests(now);
+        updateSkills(now);
         const state = snapshot(now);
         emit("game_state", state);
-        if (Object.values(players).every((player) => player.hp === 0)) finish(state.players);
+        if (Object.values(players).every((player) => player.hp === 0)) finish(now, "Lost");
     }
 
     function start() {
         gameStartTime = Date.now();
         lastUpdate = gameStartTime;
-        nextSkillTick = gameStartTime + SKILL_TICK_INTERVAL;
-        randomizePosition(gem, GEM_RADIUS);
-        randomMonster();
+        for (const player of Object.values(players)) player.nextSkillTick = gameStartTime + SKILL_TICK_INTERVAL;
+        //randomizePosition(gem, GEM_RADIUS);
+		lastSpawnTime = gameStartTime;
+		spawnMonster();
+        //randomMonster();
+		//randomizePosition(occultist, MONSTER_RADIUS);
         emit("game_start", {
             ...snapshot(gameStartTime), timeLeft, world: WORLD, terrain: TERRAIN, maxHp: PLAYER_MAX_HP
         });
         timer = setInterval(update, UPDATE_INTERVAL);
     }
 
-    return { start, move, stop };
+    return { start, move, toggleGodMode, selectUpgrade, stop };
 }
 
 module.exports = createMultiplayerMatch;

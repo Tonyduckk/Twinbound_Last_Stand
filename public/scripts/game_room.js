@@ -1,13 +1,24 @@
 const GameRoom = (function() {
+    const guide = document.querySelector("#how-to-play-dialog");
+    let guideSeen = true;
+
+    function openGuide() {
+        if (!guide.open) guide.showModal();
+    }
+
     function showMatchRoom(user) {
         $("#game-room-user-avatar").html(Avatar.getCode(user.avatar));
         $("#game-room-user-name").text(user.name);
         $("#game-room-start-page, #game-room-signin-page, #game-room-register-page").hide();
         $("#game-room-content-page").show();
         MatchRoom.connect();
+        guideSeen = user.guideSeen === true;
+        if (!guideSeen) openGuide();
     }
 
     function showSignedOut() {
+        guideSeen = true;
+        guide.close();
         TabSession.clear();
         MatchRoom.disconnect();
         $("#game-room-user-avatar, #game-room-user-name").empty();
@@ -30,6 +41,21 @@ const GameRoom = (function() {
     const init = function() {
         // Populate the avatar selection
         Avatar.populate($("#register-avatar"));
+
+        $("#how-to-play-button").on("click", openGuide);
+        guide.addEventListener("close", async () => {
+            const scope = TabSession.getScope();
+            if (guideSeen || !scope) return;
+            guideSeen = true;
+            try {
+                const response = await TabSession.request("/guide/seen", { method: "POST" });
+                if (!response.ok) throw new Error("Unable to save the guide preference.");
+            } catch {
+                if (TabSession.getScope() !== scope) return;
+                guideSeen = false;
+                $("#room-message").text("Could not save your How to Play preference.");
+            }
+        });
 
         $("#start-signin-button").on("click", () => openSignin());
 

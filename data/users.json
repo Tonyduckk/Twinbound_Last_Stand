@@ -7,11 +7,13 @@
  "test1": {
   "name": "test1",
   "avatar": "Hamster",
-  "password": "$argon2id$v=19$m=65536,t=3,p=4$BHXTRDlXuGp2DQrdNuu4fA$z+oePhlc+7ixCq4jdB9Sxmu3Ah3qJz/YQ/8NPwXG4pc"
+  "password": "$argon2id$v=19$m=65536,t=3,p=4$BHXTRDlXuGp2DQrdNuu4fA$z+oePhlc+7ixCq4jdB9Sxmu3Ah3qJz/YQ/8NPwXG4pc",
+  "guideSeen": true
  },
  "test2": {
   "name": "test2",
   "avatar": "Rabbit Face",
-  "password": "$argon2id$v=19$m=65536,t=3,p=4$KYt6MwcTBtxKP3OToWKpNg$7SUAYiVMRm8PofckH7YL50Rbxx/ibftrfQYsBuRHgBA"
+  "password": "$argon2id$v=19$m=65536,t=3,p=4$KYt6MwcTBtxKP3OToWKpNg$7SUAYiVMRm8PofckH7YL50Rbxx/ibftrfQYsBuRHgBA",
+  "guideSeen": true
  }
 }

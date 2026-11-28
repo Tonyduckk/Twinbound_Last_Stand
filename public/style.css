@@ -102,7 +102,7 @@ form button {
     width: 100%;
     max-width: 680px;
     margin: 0 auto;
-    padding: 32px 20px;
+    padding: 32px 20px 78px;
 }
 
 .match-room-shell .title {
@@ -182,8 +182,46 @@ form button {
 
 #character-select {
     width: 100%;
-    margin-bottom: 20px;
 }
+
+#character-intro {
+    margin: 10px 0 20px;
+    padding: 10px 12px;
+    border-left: 3px solid #688477;
+    background: #edf3ef;
+    line-height: 1.4;
+}
+
+#character-intro p { margin: 0; }
+#character-intro p + p { margin-top: 5px; }
+
+#how-to-play-button {
+    position: fixed;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    border: 1px solid #223e33;
+    border-radius: 8px;
+    background: #223e33;
+    color: white;
+}
+
+#how-to-play-dialog {
+    box-sizing: border-box;
+    width: min(540px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    padding: clamp(16px, 5vw, 28px);
+    border: 1px solid #c0cbc6;
+    border-radius: 12px;
+    background: #fafcfb;
+    color: #182e25;
+}
+
+#how-to-play-dialog::backdrop { background: #11241dbb; }
+#how-to-play-dialog h2 { margin: 0; }
+#how-to-play-dialog ul { padding-left: 20px; line-height: 1.45; }
+#how-to-play-dialog li + li { margin-top: 9px; }
+#how-to-play-dialog form { display: flex; justify-content: flex-end; }
+#how-to-play-dialog kbd { font: inherit; font-weight: bold; }
 
 #room-message {
     margin: 16px 0 0;

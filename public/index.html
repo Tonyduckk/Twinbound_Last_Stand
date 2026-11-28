@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -91,11 +91,15 @@
                         </ul>
 
                         <label for="character-select">Choose your character</label>
-                        <select id="character-select">
-                            <option value="melee">character1</option>
-                            <option value="cone">character2</option>
-                            <option value="laser">character3</option>
+                        <select id="character-select" aria-describedby="character-intro">
+                            <option value="melee">Melee</option>
+                            <option value="cone">Mage</option>
+                            <option value="laser">Laser</option>
                         </select>
+                        <div id="character-intro" aria-live="polite">
+                            <p id="character-attack"></p>
+                            <p><strong>Planned active skill</strong> <span id="character-active"></span></p>
+                        </div>
 
                         <div class="match-room-actions">
                             <button id="ready-button" type="button">Ready</button>
@@ -109,6 +113,9 @@
                 <form id="signout-form" class="match-room-signout">
                     <button id="signout-button" type="submit">Sign Out</button>
                 </form>
+                <button id="how-to-play-button" type="button" aria-haspopup="dialog" aria-controls="how-to-play-dialog">
+                    How to Play
+                </button>
             </div>
         </div>
 
@@ -119,11 +126,26 @@
 
     </div>
 
+    <dialog id="how-to-play-dialog" aria-labelledby="how-to-play-title">
+        <h2 id="how-to-play-title">How to Play</h2>
+        <ul>
+            <li>Create or join a room, choose a character, and both press Ready.</li>
+            <li>Move with the arrow keys. Hold two adjacent arrows to move diagonally. Your character attacks automatically.</li>
+            <li>Defeat monsters to score points. Collect their gems for character XP and pick up skill stations to increase skill damage.</li>
+            <li>Leveling up restores one heart. Press <kbd>Q</kbd>, <kbd>W</kbd>, or <kbd>E</kbd> to choose an upgrade.</li>
+            <li>Stand together inside a chest's ring for one second to gain one character level each. Follow the teammate arrow or check the minimap to find each other.</li>
+            <li>Protect your hearts and keep fighting until the timer ends. Press <kbd>G</kbd> to toggle God Mode.</li>
+        </ul>
+        <form method="dialog">
+            <button type="submit" autofocus>Got it</button>
+        </form>
+    </dialog>
+
     <!-- JavaScript files for the game room -->
     <script src="/socket.io/socket.io.js"></script>
     <script src="scripts/avatar.js"></script>
     <script src="scripts/tab_session.js"></script>
-    <script src="scripts/match_room.js"></script>
+    <script src="scripts/match_room.js?v=2"></script>
     <script src="scripts/game_room.js"></script>
 
     <!-- Initialize the game room -->

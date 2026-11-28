@@ -8,7 +8,15 @@ const Monster = function(ctx, x, y, color) {
     // This is the sprite sequences of the gem of four colours
     // `green`, `red`, `yellow` and `purple`.
     const sequences = {
-        goblin: { x: 0, y: 0, width: 16, height: 16, count: 4, timing: 500, loop: true }
+        goblin: { x: 0, y: 0, width: 16, height: 16, count: 4, timing: 500, loop: true },
+		occultist: { x: 0, y: 0, width: 16, height: 16, count: 4, timing: 500, loop: true },
+		bestial_lizard: { x: 0, y: 0, width: 16, height: 16, count: 4, timing: 500, loop: true }
+    };
+	
+	const sheets = {
+        goblin: "images/GoblinFighter.png",
+        occultist: "images/GoblinOccultist.png",
+		bestial_lizard: "images/BestialLizard.png"
     };
 
     // This is the sprite object of the gem created from the Sprite module.
@@ -18,7 +26,7 @@ const Monster = function(ctx, x, y, color) {
     sprite.setSequence(sequences[color])
           .setScale(2)
           .setShadowScale({ x: 0.75, y: 0.2 })
-          .useSheet("images/GoblinFighter.png");
+          .useSheet(sheets[color]);
 
     // This is the birth time of the gem for finding its age.
     let birthTime = performance.now();
