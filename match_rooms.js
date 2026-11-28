@@ -179,6 +179,25 @@ function registerMatchRooms(io) {
             if (match && match.id === matchId) match.game.move(socket.id, direction);
         });
 
+        socket.on("toggle_god_mode", (matchId) => {
+            const match = currentRoom()?.match;
+            if (match && match.id === matchId) match.game.toggleGodMode(socket.id);
+        });
+
+        socket.on("select_upgrade", (matchId, level, optionIndex, reply) => {
+            const match = currentRoom()?.match;
+            if (!match || match.id !== matchId) {
+                if (typeof reply === "function") reply({ error: "This match has ended." });
+                return;
+            }
+            const applied = match.game.selectUpgrade(socket.id, level, optionIndex);
+            if (typeof reply === "function") {
+                reply(applied ? { applied } : { error: "That upgrade is no longer available." });
+            } else if (applied) {
+                socket.emit("upgrade_applied", applied);
+            }
+        });
+
         socket.on("leave_room", () => {
             leaveRoom(socket);
             socket.emit("room_left");

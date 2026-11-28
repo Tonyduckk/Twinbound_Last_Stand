@@ -27,6 +27,10 @@ const features = {
     station: {
         radiusX: 26, radiusY: 23,
         positions: [[455, 1180], [1135, 720], [1700, 1050], [2290, 215]]
+    },
+    chest: {
+        radiusX: 84, radiusY: 84,
+        positions: [[1045, 648], [1735, 930]]
     }
 };
 

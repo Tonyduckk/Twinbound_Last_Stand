@@ -23,11 +23,28 @@ window.MultiplayerGame = (function() {
         xpText: card.querySelector(".experience-value"),
         xpBar: card.querySelector(".experience-bar"),
         skillLevel: card.querySelector(".skill-level"),
-        slowStatus: card.querySelector(".player-slow")
+        slowStatus: card.querySelector(".player-slow"),
+        godStatus: card.querySelector(".player-god")
     }));
     const scoreDisplay = $("#myscore")[0];
     const timeDisplay = $("#time")[0];
-    const directions = { ArrowLeft: 1, ArrowUp: 2, ArrowRight: 3, ArrowDown: 4 };
+    const upgradePanel = document.querySelector("#level-up-choices");
+    const upgradeHeading = document.querySelector("#upgrade-heading");
+    const upgradeFeedback = document.querySelector("#upgrade-feedback");
+    const upgradeOptions = Array.from(upgradePanel.querySelectorAll(".upgrade-option"), (button) => ({
+        button,
+        name: button.querySelector(".upgrade-name"),
+        detail: button.querySelector(".upgrade-detail")
+    }));
+    const upgradeKeys = new Map([
+        ["q", 0], ["KeyQ", 0],
+        ["w", 1], ["KeyW", 1],
+        ["e", 2], ["KeyE", 2]
+    ]);
+    const arrowKeys = new Set(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]);
+    // Rows are up, neutral, down. Columns are left, neutral, right.
+    const directions = [[5, 2, 6], [1, 0, 3], [7, 4, 8]];
+    const spriteDirections = [0, 1, 2, 3, 4, 1, 3, 1, 3];
     const keys = new Set();
     let gameCharacters = {};
     let state;
@@ -35,24 +52,88 @@ window.MultiplayerGame = (function() {
     let myId;
     let playerIds;
     let sendMove;
+    let sendUpgrade;
+    let pendingUpgrade = null;
+    let upgradeResponseTimeout;
+    let upgradeFeedbackTimeout;
     let lastDirection = 0;
     let animationFrame = null;
 
     function sendDirection() {
-        let direction = 0;
-        for (const [key, value] of Object.entries(directions)) {
-            if (keys.has(key)) direction = value;
-        }
+        const horizontal = Number(keys.has("ArrowRight")) - Number(keys.has("ArrowLeft"));
+        const vertical = Number(keys.has("ArrowDown")) - Number(keys.has("ArrowUp"));
+        const direction = directions[vertical + 1][horizontal + 1];
         if (direction === lastDirection) return;
         lastDirection = direction;
         sendMove(direction);
     }
 
-    function init(move, backToLobby) {
+    function setPendingUpgrade(request) {
+        clearTimeout(upgradeResponseTimeout);
+        pendingUpgrade = request;
+        for (const { button } of upgradeOptions) button.disabled = request !== null;
+    }
+
+    function finishUpgradeRequest(request, result) {
+        if (pendingUpgrade !== request) return;
+        if (result?.applied) {
+            showUpgradeFeedback(result.applied);
+            return;
+        }
+        setPendingUpgrade(null);
+        showUpgradeStatus(result?.error ?? "Unable to apply the upgrade. Select it again.");
+    }
+
+    function chooseUpgrade(index) {
+        const player = state?.players[myId];
+        const offer = player?.upgradeOffer;
+        const option = offer?.options?.[index];
+        if (animationFrame === null || !option || pendingUpgrade) return;
+        if (typeof sendUpgrade !== "function") {
+            showUpgradeStatus("Reload the full browser tab to update the upgrade controls.");
+            return;
+        }
+        const request = { level: offer.level, title: option.title, savedForNormal: player.godMode };
+        setPendingUpgrade(request);
+        showUpgradeStatus("Applying upgrade…", 0);
+        upgradeResponseTimeout = setTimeout(() => finishUpgradeRequest(request, {
+            error: "No reply from the server. Select the upgrade again."
+        }), 3000);
+        try {
+            sendUpgrade(offer.level, index, (result) => finishUpgradeRequest(request, result));
+        } catch (error) {
+            console.error("Could not send the upgrade selection.", error);
+            finishUpgradeRequest(request, { error: "Unable to send the upgrade. Reload this browser tab." });
+        }
+        canvas.focus({ preventScroll: true });
+    }
+
+    function handleUpgradeKey(event) {
+        if (animationFrame === null || upgradePanel.hidden || event.defaultPrevented ||
+            event.ctrlKey || event.metaKey || event.altKey) return false;
+        const index = upgradeKeys.get(event.key?.toLowerCase()) ?? upgradeKeys.get(event.code);
+        if (index === undefined) return false;
+
+        event.preventDefault();
+        if (event.type === "keydown" && !event.repeat) chooseUpgrade(index);
+        return true;
+    }
+
+    function init(move, backToLobby, toggleGodMode, selectUpgrade) {
         sendMove = move;
+        sendUpgrade = selectUpgrade;
         $("#back-to-lobby").on("click", backToLobby);
+        upgradeOptions.forEach(({ button }, index) =>
+            button.addEventListener("click", () => chooseUpgrade(index)));
         $(document).on("keydown keyup", (event) => {
-            if (animationFrame === null || !Object.hasOwn(directions, event.key)) return;
+            if (animationFrame === null) return;
+            if (handleUpgradeKey(event.originalEvent ?? event)) return;
+            if (event.key?.toLowerCase() === "g") {
+                event.preventDefault();
+                if (event.type === "keydown" && !event.originalEvent?.repeat) toggleGodMode();
+                return;
+            }
+            if (!arrowKeys.has(event.key)) return;
             event.preventDefault();
             if (event.type === "keydown") {
                 keys.add(event.key);
@@ -67,7 +148,7 @@ window.MultiplayerGame = (function() {
         });
     }
 
-    function prepareHud(players, maxHp) {
+    function prepareHud(players) {
         for (const [index, id] of playerIds.entries()) {
             const { card, name, hearts, xpBar } = playerPanels[index];
             name.textContent = players[id].name;
@@ -76,23 +157,51 @@ window.MultiplayerGame = (function() {
             card.style.setProperty("--player-color", playerColors[index]);
             card.classList.toggle("local-player", id === myId);
             hearts.replaceChildren();
-            for (let hp = 0; hp < maxHp; hp++) {
-                const heart = new Image();
-                heart.src = "images/red-heart-svgrepo-com.svg";
-                heart.alt = "";
-                hearts.append(heart);
-            }
         }
+    }
+
+    function renderHealth(hearts, { hp, maxHp }) {
+        while (hearts.children.length < maxHp) {
+            const heart = new Image();
+            heart.src = "images/red-heart-svgrepo-com.svg";
+            heart.alt = "";
+            hearts.append(heart);
+        }
+        hearts.setAttribute("aria-label", hp + "/" + maxHp + " HP");
+        Array.from(hearts.children).forEach((heart, index) => heart.classList.toggle("lost", index >= hp));
     }
 
     function renderExperience(panel, player) {
         const isMaxLevel = player.xpToNextLevel === 0;
-        panel.characterLevel.textContent = "Lv. " + player.characterLevel;
-        panel.xpText.textContent = isMaxLevel ? "MAX" : player.xp + "/" + player.xpToNextLevel + " XP";
+        panel.characterLevel.textContent = isMaxLevel ? "Lv. MAX" : "Lv. " + player.characterLevel;
+        panel.xpText.textContent = isMaxLevel ? "" : player.xp + "/" + player.xpToNextLevel + " XP";
         panel.xpBar.max = isMaxLevel ? 1 : player.xpToNextLevel;
         panel.xpBar.value = isMaxLevel ? 1 : player.xp;
         panel.xpBar.setAttribute("aria-valuetext", isMaxLevel ?
             "Maximum character level" : player.xp + " of " + player.xpToNextLevel + " XP");
+    }
+
+    function renderUpgradeOffer(offer) {
+        upgradePanel.hidden = !offer;
+        if (!offer) return;
+        upgradeHeading.textContent = "Choose a Lv. " + offer.level + " upgrade";
+        offer.options.forEach(({ title, detail }, index) => {
+            upgradeOptions[index].name.textContent = title;
+            upgradeOptions[index].detail.textContent = detail;
+        });
+    }
+
+    function showUpgradeStatus(message, duration = 3000) {
+        clearTimeout(upgradeFeedbackTimeout);
+        upgradeFeedback.hidden = false;
+        upgradeFeedback.textContent = message;
+        if (duration > 0) upgradeFeedbackTimeout = setTimeout(() => { upgradeFeedback.hidden = true; }, duration);
+    }
+
+    function showUpgradeFeedback({ title, savedForNormal }) {
+        if (animationFrame === null) return;
+        setPendingUpgrade(null);
+        showUpgradeStatus(title + (savedForNormal ? " saved for Normal Mode" : " upgraded"));
     }
 
     function update(nextState) {
@@ -102,23 +211,32 @@ window.MultiplayerGame = (function() {
             arena.removeCollectedStations(remainingStations);
         }
         state = nextState;
-        if (previous?.[myId]?.score !== state.players[myId].score) {
-            scoreDisplay.textContent = state.players[myId].score;
+        const localPlayer = state.players[myId];
+        const offer = localPlayer.upgradeOffer;
+        if (previous?.[myId]?.upgradeOffer?.level !== offer?.level) renderUpgradeOffer(offer);
+        if (pendingUpgrade && pendingUpgrade.level !== offer?.level) {
+            // An offer only advances after an accepted choice while the player is alive.
+            if (localPlayer.hp > 0) showUpgradeFeedback(pendingUpgrade);
+            else {
+                setPendingUpgrade(null);
+                upgradeFeedback.hidden = true;
+            }
+        }
+        if (previous?.[myId]?.score !== localPlayer.score) {
+            scoreDisplay.textContent = localPlayer.score;
         }
         for (const [index, id] of playerIds.entries()) {
             const player = state.players[id];
             const panel = playerPanels[index];
-            const { hearts, skillLevel, slowStatus } = panel;
-            if (previous?.[id]?.hp !== player.hp) {
-                hearts.setAttribute("aria-label", player.hp + "/" + hearts.children.length + " HP");
-                for (const [heartIndex, heart] of Array.from(hearts.children).entries()) {
-                    heart.classList.toggle("lost", heartIndex >= player.hp);
-                }
+            const { hearts, skillLevel, slowStatus, godStatus } = panel;
+            if (previous?.[id]?.hp !== player.hp || previous?.[id]?.maxHp !== player.maxHp) {
+                renderHealth(hearts, player);
             }
             if (previous?.[id]?.characterLevel !== player.characterLevel || previous?.[id]?.xp !== player.xp) {
                 renderExperience(panel, player);
             }
             if (previous?.[id]?.skillLevel !== player.skillLevel) skillLevel.textContent = player.skillLevel;
+            if (previous?.[id]?.godMode !== player.godMode) godStatus.hidden = !player.godMode;
             if (previous?.[id]?.slowPercent !== player.slowPercent) {
                 slowStatus.hidden = !player.slowPercent;
                 if (!slowStatus.hidden) slowStatus.textContent = "Slow −" + player.slowPercent + "%";
@@ -126,8 +244,12 @@ window.MultiplayerGame = (function() {
         }
     }
 
+    function formatTime(seconds) {
+        return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+    }
+
     function setTime(seconds) {
-        timeDisplay.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+        timeDisplay.textContent = formatTime(seconds);
     }
 
     function start(initialState, playerId) {
@@ -139,7 +261,7 @@ window.MultiplayerGame = (function() {
         gameCharacters = Object.fromEntries(Object.entries(initialState.players).map(([id, player]) => [
             id, Player(ctx, player.x, player.y, gameArea, player.character)
         ]));
-        prepareHud(initialState.players, initialState.maxHp);
+        prepareHud(initialState.players);
         state = null;
         update(initialState);
         setTime(initialState.timeLeft);
@@ -170,7 +292,7 @@ window.MultiplayerGame = (function() {
     }
 
     function drawFrame(now) {
-        const { players, gems, monsters, occultists, bestiall_lizards, occultistProjectiles} = state;
+        const { players, gems, monsters, occultists, bestiall_lizards, occultistProjectiles, chests } = state;
         const localPlayer = players[myId];
         const cameraX = Math.max(0, Math.min(world.width - canvas.width, localPlayer.x - canvas.width / 2));
         const cameraY = Math.max(0, Math.min(world.height - canvas.height, localPlayer.y - canvas.height / 2));
@@ -178,7 +300,7 @@ window.MultiplayerGame = (function() {
         ctx.save();
         ctx.translate(-cameraX, -cameraY);
 
-        arena.draw(cameraX, cameraY);
+        arena.draw(cameraX, cameraY, chests);
 
 		if (gems) {
 			for (const gem of gems) {
@@ -259,7 +381,7 @@ window.MultiplayerGame = (function() {
 				ctx.restore();
 			}
             if (player.direction !== 0) {
-                character.move(player.direction);
+                character.move(spriteDirections[player.direction]);
             } else {
                 character.stop(1);
                 character.stop(2);
@@ -282,7 +404,7 @@ window.MultiplayerGame = (function() {
             drawTeammateArrow(secondPlayer, firstPlayer);
         }
         ctx.restore();
-        arena.drawMinimap(visiblePlayers, playerColors);
+        arena.drawMinimap(visiblePlayers, playerColors, chests);
         animationFrame = requestAnimationFrame(drawFrame);
     }
 
@@ -291,17 +413,28 @@ window.MultiplayerGame = (function() {
         animationFrame = null;
         keys.clear();
         lastDirection = 0;
+        upgradePanel.hidden = true;
+        setPendingUpgrade(null);
+        clearTimeout(upgradeFeedbackTimeout);
+        upgradeFeedback.hidden = true;
     }
 
-    function finish(players) {
+    function finish({ players, maxLevel, elapsedSeconds, outcome }) {
         stop();
+        $("#match-outcome").text(outcome).attr("data-outcome", outcome);
+        $("#match-duration").text(formatTime(elapsedSeconds));
         const scores = $("#final-scores").empty();
-        for (const player of Object.values(players)) {
-            $("<li>").text(player.name + ": " + player.score).appendTo(scores);
+        for (const player of players) {
+            const row = $("<tr>").appendTo(scores);
+            $("<th>", { scope: "row" }).text(player.name).appendTo(row);
+            const level = player.characterLevel === maxLevel ? "MAX" : player.characterLevel;
+            for (const value of [player.score, player.timesRescued, player.skillLevel, level]) {
+                $("<td>").text(value).appendTo(row);
+            }
         }
         $("#game-over-screen").prop("hidden", false);
         $("#back-to-lobby").focus();
     }
 
-    return { init, start, update, setTime, finish, stop };
+    return { init, start, update, setTime, finish, stop, handleUpgradeKey, showUpgradeFeedback };
 })();

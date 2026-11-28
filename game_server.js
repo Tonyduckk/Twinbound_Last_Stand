@@ -16,6 +16,20 @@ const io = new Server(httpServer);
 
 const usersFile = path.join(__dirname, "data", "users.json");
 
+function readUsers() {
+    return JSON.parse(fs.readFileSync(usersFile, "utf8"));
+}
+
+function saveUsers(users) {
+    const temporaryFile = usersFile + "." + process.pid + ".tmp";
+    try {
+        fs.writeFileSync(temporaryFile, JSON.stringify(users, null, " "));
+        fs.renameSync(temporaryFile, usersFile);
+    } finally {
+        fs.rmSync(temporaryFile, { force: true });
+    }
+}
+
 // Use the json middleware to parse JSON data
 app.use(express.json());
 
@@ -85,7 +99,7 @@ app.post("/register", async (req, res) => {
     //
 
     // Add your code here
-    const users = JSON.parse(fs.readFileSync(usersFile, "utf8"));
+    const users = readUsers();
     //
     // E. Checking for the user data correctness
     //
@@ -123,13 +137,15 @@ app.post("/register", async (req, res) => {
     const hash = await argon2.hash(password);
 
     // Add your code here
-    users[username] = {name, avatar, password: hash}; 
+    const latestUsers = readUsers();
+    if (username in latestUsers) return res.json({ error: "username already exists." });
+    latestUsers[username] = { name, avatar, password: hash };
     //
     // H. Saving the users.json file
     //
 
     // Add your code here
-    fs.writeFileSync(usersFile, JSON.stringify(users, null, " "));
+    saveUsers(latestUsers);
     //
     // I. Sending a success response to the browser
     //
@@ -149,7 +165,7 @@ app.post("/signin", async (req, res, next) => {
     //
 
     // Add your code here
-    const users = JSON.parse(fs.readFileSync(usersFile, "utf8"));
+    const users = readUsers();
     //
     // E. Checking for username/password
     //
@@ -174,7 +190,10 @@ app.post("/signin", async (req, res, next) => {
     //
 
     // Add your code here
-    gameSessions.signIn(req, res, next, {username, avatar: user.avatar, name: user.name});
+    gameSessions.signIn(req, res, next, {
+        username, avatar: user.avatar, name: user.name,
+        guideSeen: readUsers()[username]?.guideSeen === true
+    });
 });
 
 // Handle the /validate endpoint
@@ -196,7 +215,23 @@ app.get("/validate", useHeaderSession, (req, res) => {
     // D. Sending a success response with the user account
     //
 
-    res.json({ user: {username: user.username, avatar: user.avatar, name: user.name} });
+    res.json({ user: {
+        username: user.username, avatar: user.avatar, name: user.name,
+        guideSeen: readUsers()[user.username]?.guideSeen === true
+    } });
+});
+
+app.post("/guide/seen", useHeaderSession, (req, res) => {
+    const username = req.session?.user?.username;
+    if (!username) return res.status(401).json({ error: "You have not signed in." });
+
+    const users = readUsers();
+    if (!Object.hasOwn(users, username)) return res.status(401).json({ error: "You have not signed in." });
+    if (!users[username].guideSeen) {
+        users[username].guideSeen = true;
+        saveUsers(users);
+    }
+    res.json({ success: true });
 });
 
 // Handle the /signout endpoint

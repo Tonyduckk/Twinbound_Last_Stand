@@ -13,8 +13,8 @@ const TabSession = (function() {
         sessionStorage.removeItem(storageKey);
     }
 
-    function request(url) {
-        return fetch(url, { headers: { "X-Game-Session": getScope() || "" } });
+    function request(url, options = {}) {
+        return fetch(url, { ...options, headers: { ...options.headers, "X-Game-Session": getScope() || "" } });
     }
 
     function gameUrl(page = "") {

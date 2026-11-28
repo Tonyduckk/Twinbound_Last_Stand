@@ -74,6 +74,7 @@
         }
         .player-hearts img {
             display: block;
+            min-width: 0;
             width: clamp(10px, 1.7cqw, 22px);
             aspect-ratio: 1;
         }
@@ -105,14 +106,65 @@
         .experience-bar::-webkit-progress-bar { background: #ffffff29; }
         .experience-bar::-webkit-progress-value { background: var(--player-color); }
         .experience-bar::-moz-progress-bar { background: var(--player-color); }
-        .player-skill, .round-score, .player-slow { font-size: var(--hud-text-size); }
+        .player-skill, .round-score, .player-slow, .player-god { font-size: var(--hud-text-size); }
         .player-slow { margin-top: 2px; color: #ffce97; white-space: nowrap; }
+        .player-god { margin-top: 2px; color: #ffe184; font-weight: bold; white-space: nowrap; }
         .round-status { display: grid; align-content: center; gap: 3px; white-space: nowrap; }
         #time {
             font-size: clamp(15px, 2.65cqw, 34px);
             font-variant-numeric: tabular-nums;
             line-height: 1;
             font-weight: bold;
+        }
+        #level-up-choices {
+            grid-column: 1 / -1;
+            justify-self: center;
+            box-sizing: border-box;
+            width: min(140%, 470px);
+            padding: clamp(5px, .8cqw, 10px);
+            border: 1px solid #90b9a4;
+            border-radius: 8px;
+            background: #101f18f5;
+            pointer-events: auto;
+        }
+        #upgrade-heading { margin: 0 0 5px; font-size: clamp(10px, 1.2cqw, 15px); }
+        .upgrade-options {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: clamp(3px, .65cqw, 8px);
+        }
+        .upgrade-options .upgrade-option {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            padding: clamp(4px, .65cqw, 8px);
+            border: 1px solid #668776;
+            border-radius: 6px;
+            background: #21362b;
+            color: #f0f8f3;
+            font-size: clamp(8px, 1.05cqw, 13px);
+            cursor: pointer;
+        }
+        .upgrade-option:hover, .upgrade-option:focus-visible {
+            border-color: #fff0ab;
+            background: #304d3e;
+        }
+        .upgrade-options .upgrade-option:disabled { cursor: wait; opacity: .7; }
+        .upgrade-option kbd { font: inherit; font-weight: bold; color: #ffe184; }
+        .upgrade-option .upgrade-detail { color: #cce2d6; }
+        #upgrade-feedback {
+            grid-column: 1 / -1;
+            justify-self: center;
+            box-sizing: border-box;
+            max-width: min(140%, 470px);
+            margin: 0;
+            padding: clamp(4px, .7cqw, 8px);
+            border: 1px solid #90b9a4;
+            border-radius: 6px;
+            background: #101f18f5;
+            color: #a2f8bf;
+            font-size: clamp(9px, 1.05cqw, 13px);
         }
         .minimap-panel {
             position: absolute;
@@ -125,18 +177,20 @@
         #minimap { display: block; width: 100%; height: auto; border-radius: 3px; }
         .minimap-key {
             display: flex;
-            align-items: center;
-            gap: 4px;
+            flex-wrap: wrap;
+            gap: 2px 8px;
             margin: 2px;
             font-size: var(--hud-text-size);
         }
-        .minimap-key::before {
+        .minimap-key span { display: inline-flex; align-items: center; gap: 4px; }
+        .minimap-key span::before {
             content: "";
             width: .65em;
             aspect-ratio: 1;
             border-radius: 50%;
             background: #d2a9ff;
         }
+        .minimap-key .chest-key::before { background: #ff9c54; }
         .game-overlay {
             position: absolute;
             inset: 0;
@@ -148,7 +202,30 @@
             color: white;
         }
         .game-overlay[hidden] { display: none; }
-        #final-scores { padding: 0; list-style: none; }
+        .results-panel {
+            box-sizing: border-box;
+            width: min(94%, 560px);
+            max-height: calc(100% - 12px);
+            overflow: auto;
+            padding: clamp(7px, 1.5cqw, 18px);
+            border: 1px solid #688477;
+            border-radius: 9px;
+            background: #14231d;
+            font-size: clamp(9px, 1.45cqw, 16px);
+        }
+        .results-summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        #match-outcome { margin: 0; font-size: clamp(17px, 3cqw, 32px); }
+        #match-outcome[data-outcome="Win"] { color: #a2f8bf; }
+        #match-outcome[data-outcome="Lost"] { color: #ffaca6; }
+        .results-panel table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 5px 0 8px; }
+        .results-panel th, .results-panel td {
+            padding: clamp(3px, .7cqw, 8px) 2px;
+            border-bottom: 1px solid #7184776b;
+            overflow-wrap: anywhere;
+            text-align: center;
+        }
+        .results-panel tr > :first-child { width: 27%; text-align: left; }
+        .results-panel #back-to-lobby { padding: clamp(4px, .7cqw, 8px); }
         button { font: inherit; padding: 8px; }
     </style>
 </head>
@@ -169,6 +246,7 @@
                     </div>
                     <div class="player-skill">Skill Lv. <span class="skill-level"></span></div>
                     <div class="player-slow" hidden></div>
+                    <div class="player-god" hidden>GOD MODE</div>
                 </div>
                 <div class="round-status">
                     <div id="time" role="timer" aria-label="Time remaining">0:00</div>
@@ -186,18 +264,45 @@
                     </div>
                     <div class="player-skill">Skill Lv. <span class="skill-level"></span></div>
                     <div class="player-slow" hidden></div>
+                    <div class="player-god" hidden>GOD MODE</div>
                 </div>
+                <section id="level-up-choices" hidden aria-labelledby="upgrade-heading">
+                    <h2 id="upgrade-heading">Choose an upgrade</h2>
+                    <div class="upgrade-options">
+                        <button class="upgrade-option" type="button" aria-keyshortcuts="Q">
+                            <kbd>Q</kbd><strong class="upgrade-name"></strong><span class="upgrade-detail"></span>
+                        </button>
+                        <button class="upgrade-option" type="button" aria-keyshortcuts="W">
+                            <kbd>W</kbd><strong class="upgrade-name"></strong><span class="upgrade-detail"></span>
+                        </button>
+                        <button class="upgrade-option" type="button" aria-keyshortcuts="E">
+                            <kbd>E</kbd><strong class="upgrade-name"></strong><span class="upgrade-detail"></span>
+                        </button>
+                    </div>
+                </section>
+                <p id="upgrade-feedback" role="status" hidden></p>
             </div>
             <div class="minimap-panel">
-                <canvas id="minimap" width="240" height="135" role="img" aria-label="Full arena map with player and skill station positions"></canvas>
-                <div class="minimap-key">Station</div>
+                <canvas id="minimap" width="240" height="135" role="img" aria-label="Full arena map with player, skill station, and chest positions"></canvas>
+                <div class="minimap-key"><span>Station</span><span class="chest-key">Chest</span></div>
             </div>
         </div>
         <div id="loading-screen" class="game-overlay" role="status">Waiting for both players to load…</div>
         <div id="game-over-screen" class="game-overlay" hidden>
-            <h2>Game Over</h2>
-            <ul id="final-scores" aria-label="Final scores"></ul>
-            <button id="back-to-lobby" type="button">Back to Match Room</button>
+            <div class="results-panel">
+                <div class="results-summary">
+                    <h2 id="match-outcome"></h2>
+                    <span>Time <strong id="match-duration"></strong></span>
+                </div>
+                <table aria-label="Match results">
+                    <thead>
+                        <tr><th scope="col">Player</th><th scope="col">Score</th><th scope="col">Times rescued</th>
+                            <th scope="col">Skill Lv.</th><th scope="col">Lv.</th></tr>
+                    </thead>
+                    <tbody id="final-scores"></tbody>
+                </table>
+                <button id="back-to-lobby" type="button">Back to Match Room</button>
+            </div>
         </div>
     </div>
 

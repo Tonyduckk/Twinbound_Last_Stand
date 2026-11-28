@@ -1,5 +1,19 @@
 const MatchRoom = (function() {
     const socket = io({ autoConnect: false });
+    const characterIntros = {
+        melee: {
+            attack: "Strikes enemies all around in a periodic 360° attack.",
+            active: "Become temporarily invincible."
+        },
+        cone: {
+            attack: "Attacks enemies ahead in a periodic 100° arc.",
+            active: "Flame Ring pushes nearby enemies away."
+        },
+        laser: {
+            attack: "Fires a continuous beam at enemies ahead within range.",
+            active: "Blink a short distance."
+        }
+    };
     let myPlayer = null;
     let matchId = null;
     let game = null;
@@ -43,9 +57,25 @@ const MatchRoom = (function() {
             (direction) => {
                 if (socket.connected && id === matchId) socket.emit("move", id, direction);
             },
-            closeGame
+            closeGame,
+            () => {
+                if (socket.connected && id === matchId) socket.emit("toggle_god_mode", id);
+            },
+            (level, optionIndex, onResult) => {
+                if (!socket.connected || id !== matchId) {
+                    onResult({ error: "The match connection has ended." });
+                    return;
+                }
+                socket.emit("select_upgrade", id, level, optionIndex, onResult);
+            }
         );
         socket.emit("game_loaded", id);
+    }
+
+    function renderCharacterIntro(character) {
+        const intro = characterIntros[character];
+        $("#character-attack").text(intro.attack);
+        $("#character-active").text(intro.active);
     }
 
     function renderRooms(rooms) {
@@ -89,6 +119,7 @@ const MatchRoom = (function() {
             $("<li>").text("Waiting for a teammate…").appendTo(list);
         }
         select.val(myPlayer.character).prop("disabled", room.playing);
+        renderCharacterIntro(myPlayer.character);
         $("#ready-button").text(myPlayer.ready ? "Cancel Ready" : "Ready")
             .prop("disabled", room.playing);
     }
@@ -102,6 +133,7 @@ const MatchRoom = (function() {
     function init() {
         $("#create-room-button").on("click", () => send("create_room"));
         $("#character-select").on("change", function() {
+            renderCharacterIntro(this.value);
             send("select_character", this.value);
         });
         $("#ready-button").on("click", () => {
@@ -109,6 +141,8 @@ const MatchRoom = (function() {
         });
         $("#leave-room-button, #return-to-rooms-button").on("click", () => send("leave_room"));
         $("#match-game-frame").on("load", connectGameFrame);
+        // Keyboard events in the outer page do not reach the game iframe.
+        document.addEventListener("keydown", (event) => game?.handleUpgradeKey(event));
 
         socket.on("connect", () => {
             $("#room-message").text("");
@@ -128,8 +162,9 @@ const MatchRoom = (function() {
         socket.on("game_loading", loadGame);
         socket.on("game_start", (state) => game?.start(state, socket.id));
         socket.on("game_state", (state) => game?.update(state));
+        socket.on("upgrade_applied", (applied) => game?.showUpgradeFeedback(applied));
         socket.on("time_update", (seconds) => game?.setTime(seconds));
-        socket.on("game_over", (players) => game?.finish(players));
+        socket.on("game_over", (result) => game?.finish(result));
         socket.on("game_cancelled", (message) => {
             closeGame();
             $("#room-message").text(message);

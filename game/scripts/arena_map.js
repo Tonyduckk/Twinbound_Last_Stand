@@ -23,6 +23,10 @@ const ArenaMap = function(ctx, minimap) {
         station: {
             file: "—Pngtree—retro gaming level up_23563910.png",
             width: 62, height: 75, bottom: 31, source: [992, 752, 3008, 3648], color: "#d2a9ff"
+        },
+        chest: {
+            file: "treasure.png", width: 78, height: 75, bottom: 24,
+            source: [0, 40, 197, 190], color: "#ff9c54"
         }
     };
 
@@ -63,10 +67,34 @@ const ArenaMap = function(ctx, minimap) {
         context.fill();
     }
 
-    function draw(cameraX, cameraY) {
+    function drawChestRing(feature, progress) {
+        const start = -Math.PI / 2;
+        ctx.save();
+        ctx.strokeStyle = "#483412b0";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.ellipse(feature.x, feature.y, feature.radiusX, feature.radiusY, 0, start, start + Math.PI * 2);
+        ctx.stroke();
+
+        if (progress > 0) {
+            ctx.strokeStyle = "#ffe184";
+            ctx.lineWidth = 4;
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.ellipse(feature.x, feature.y, feature.radiusX, feature.radiusY, 0, start, start + Math.PI * 2 * progress);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    function draw(cameraX, cameraY, chests = {}) {
         drawGround(ctx, world.width, world.height);
 
         for (const feature of terrain) {
+            const chest = chests[feature.id];
+            if (chest?.opened) continue;
+            if (chest) drawChestRing(feature, chest.progress);
             const { image, width: artWidth, height: artHeight, bottom, source, color } = art[feature.type];
             const { scale = 1 } = feature;
             const width = artWidth * scale;
@@ -77,7 +105,8 @@ const ArenaMap = function(ctx, minimap) {
                 top + height < cameraY || top > cameraY + ctx.canvas.height) continue;
 
             if (!image.naturalWidth) {
-                drawFeature(ctx, feature.x, feature.y, feature.radiusX, feature.radiusY, color);
+                drawFeature(ctx, feature.x, feature.y, Math.min(feature.radiusX, width / 2),
+                    Math.min(feature.radiusY, height / 2), color);
             } else if (source) {
                 ctx.drawImage(image, ...source, left, top, width, height);
             } else {
@@ -86,7 +115,7 @@ const ArenaMap = function(ctx, minimap) {
         }
     }
 
-    function drawMinimap(players, colors) {
+    function drawMinimap(players, colors, chests = {}) {
         const { width, height } = minimap;
         const scaleX = width / world.width;
         const scaleY = height / world.height;
@@ -103,9 +132,10 @@ const ArenaMap = function(ctx, minimap) {
         }
 
         for (const feature of terrain) {
-            const { x, y, radiusX, radiusY, type } = feature;
-            if (type === "station") {
-                drawMarker(x * scaleX, y * scaleY, 3.5, art.station.color);
+            const { id, x, y, radiusX, radiusY, type } = feature;
+            if (chests[id]?.opened) continue;
+            if (type === "station" || type === "chest") {
+                drawMarker(x * scaleX, y * scaleY, 3.5, art[type].color);
             } else {
                 drawFeature(overview, x * scaleX, y * scaleY, radiusX * scaleX, radiusY * scaleY, art[type].color);
             }
