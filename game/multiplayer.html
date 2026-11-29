@@ -269,6 +269,7 @@
         #match-outcome { margin: 0; font-size: clamp(17px, 3cqw, 32px); }
         #match-outcome[data-outcome="Win"] { color: #a2f8bf; }
         #match-outcome[data-outcome="Lost"] { color: #ffaca6; }
+        #match-reason { margin: 4px 0 0; }
         .results-panel table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 5px 0 8px; }
         .results-panel th, .results-panel td {
             padding: clamp(3px, .7cqw, 8px) 2px;
@@ -367,6 +368,7 @@
                     <h2 id="match-outcome"></h2>
                     <span>Time <strong id="match-duration"></strong></span>
                 </div>
+                <p id="match-reason" hidden></p>
                 <table aria-label="Match results">
                     <thead>
                         <tr><th scope="col">Player</th><th scope="col">Score</th><th scope="col">Times rescued</th>

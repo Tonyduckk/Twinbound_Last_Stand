@@ -382,7 +382,7 @@ window.MultiplayerGame = (function() {
         ctx.restore();
     }
 
-    function drawFrame(now) {
+    function drawScene(now) {
         const { players, collection, monsters, occultists, bestiall_lizards, occultistProjectiles, chests } = state;
         const localPlayer = players[myId];
         const cameraX = Math.max(0, Math.min(world.width - canvas.width, localPlayer.x - canvas.width / 2));
@@ -499,6 +499,10 @@ window.MultiplayerGame = (function() {
         }
         ctx.restore();
         arena.drawMinimap(visiblePlayers, playerColors, chests, state.bossLanding ?? state.boss_golem[0]);
+    }
+
+    function drawFrame(now) {
+        drawScene(now);
         animationFrame = requestAnimationFrame(drawFrame);
     }
 
@@ -514,9 +518,15 @@ window.MultiplayerGame = (function() {
         upgradeFeedback.hidden = true;
     }
 
-    function finish({ players, maxLevel, elapsedSeconds, outcome }) {
+    function finish({ players, maxLevel, elapsedSeconds, outcome, reason }) {
         stop();
+        if (state) drawScene(performance.now());
         $("#match-outcome").text(outcome).attr("data-outcome", outcome);
+        const lossReason = {
+            "time-expired": "Time ran out before the Golem was defeated.",
+            "team-down": "Both players were knocked out."
+        }[reason];
+        $("#match-reason").text(lossReason ?? "").prop("hidden", !lossReason);
         $("#match-duration").text(formatTime(elapsedSeconds));
         const scores = $("#final-scores").empty();
         for (const player of players) {

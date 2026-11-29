@@ -664,13 +664,15 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
         timer = null;
     }
 
-    function finish(now, outcome) {
+    function finish(now, reason) {
         stop();
+        const outcome = reason === "boss-defeated" ? "Win" : "Lost";
         const results = Object.values(players).map(({ name, score, timesRescued, autoAttackLevel, characterLevel }) => ({
             name, score, timesRescued, autoAttackLevel, characterLevel
         }));
         const elapsedSeconds = Math.floor(Math.min(GAME_DURATION, now - gameStartTime) / 1000);
-        emit("game_over", { players: results, maxLevel: PLAYER_MAX_LEVEL, elapsedSeconds, outcome });
+        emit("game_state", snapshot(now));
+        emit("game_over", { players: results, maxLevel: PLAYER_MAX_LEVEL, elapsedSeconds, outcome, reason });
         onFinish();
     }
 
@@ -682,7 +684,7 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
             emit("time_update", timeLeft);
         }
         if (timeLeft === 0) {
-            finish(now, "Lost");
+            finish(now, "time-expired");
             return;
         }
 
@@ -699,11 +701,11 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
         updateRespawn(now);
         updateAutoAttacks(now);
         if (encounter.isDefeated()) {
-            finish(now, "Win");
+            finish(now, "boss-defeated");
             return;
         }
         if (Object.values(players).every((player) => player.hp === 0)) {
-            finish(now, "Lost");
+            finish(now, "team-down");
             return;
         }
         emit("game_state", snapshot(now));
