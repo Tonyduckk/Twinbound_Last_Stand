@@ -59,12 +59,6 @@ io.use((socket, next) => {
 });
 registerMatchRooms(io);
 
-// The entry page reads the current tab's scope before opening single-player.
-app.get(["/game/", "/game/gem_rush.html"], (_req, res) => {
-    res.set("Cache-Control", "no-store");
-    res.sendFile(path.join(__dirname, "game", "entry.html"));
-});
-
 // Use the same scoped cookie for the gameplay page and its relative assets.
 app.use("/game/session/:scope",
     gameSessions.useScope((req) => req.params.scope),
@@ -73,7 +67,7 @@ app.use("/game/session/:scope",
         if (!req.session?.user) return res.redirect("/");
         next();
     },
-    express.static(path.join(__dirname, "game"), { index: "gem_rush.html" })
+    express.static(path.join(__dirname, "game"), { index: false })
 );
 app.use("/game", (_req, res) => res.redirect("/"));
 

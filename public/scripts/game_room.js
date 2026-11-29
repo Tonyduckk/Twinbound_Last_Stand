@@ -38,7 +38,7 @@ const GameRoom = (function() {
     }
 
     const init = function() {
-        $("#how-to-play-button").on("click", openGuide);
+        $(".how-to-play-button").on("click", openGuide);
         guide.addEventListener("close", async () => {
             const scope = TabSession.getScope();
             if (guideSeen || !scope) return;

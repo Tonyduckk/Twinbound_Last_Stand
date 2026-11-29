@@ -277,7 +277,8 @@
             overflow-wrap: anywhere;
             text-align: center;
         }
-        .results-panel tr > :first-child { width: 27%; text-align: left; }
+        .results-panel thead th:first-child { width: 10%; }
+        .results-panel tr > :nth-child(2) { width: 27%; text-align: left; }
         .results-panel #back-to-lobby { padding: clamp(4px, .7cqw, 8px); }
         button { font: inherit; padding: 8px; }
     </style>
@@ -371,7 +372,7 @@
                 <p id="match-reason" hidden></p>
                 <table aria-label="Match results">
                     <thead>
-                        <tr><th scope="col">Player</th><th scope="col">Score</th><th scope="col">Times rescued</th>
+                        <tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col">Times rescued</th>
                             <th scope="col">Auto Attack Lv.</th><th scope="col">Character Lv.</th></tr>
                     </thead>
                     <tbody id="final-scores"></tbody>
