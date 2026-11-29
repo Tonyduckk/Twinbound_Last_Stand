@@ -4,7 +4,7 @@ const rollUpgradeOptions = require("./level_upgrades");
 const createBossEncounter = require("./boss_encounter");
 const { circleRadius, addLaserDirection, laserHitTest } = require("./attack_geometry");
 
-const GAME_DURATION = 70000;
+const GAME_DURATION = 210000;
 const UPDATE_INTERVAL = 10;
 const ATTACK_TICK_INTERVAL = 100;
 const AUTO_ATTACK_COOLDOWN = 2000;
@@ -35,6 +35,8 @@ const FLAME_RING_RADIUS = 200;
 const FLAME_RING_PUSH = 160;
 const FLAME_RING_DURATION = 450;
 const BLINK_DISTANCE = 220;
+const RESPAWN_HOLD_TIME = 1500;
+const RESPAWN_RANGE = 50;
 
 const SOLIDS = TERRAIN.filter(({ type }) => type === "pond" || type === "rock");
 const MUD_PATCHES = TERRAIN.filter(({ type }) => type === "mud");
@@ -140,6 +142,7 @@ function damagePlayer(player, now) {
         player.laserActive = false;
         player.activeSkillUntil = 0;
         player.activeEffect = null;
+        player.respawnHoldStartedAt = null;
     }
     return true;
 }
@@ -176,12 +179,15 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
         fireballs: [],
         laserAngles: [],
         laserActive: false,
-		lastContactDamage: 0
+        lastContactDamage: 0,
+        hasRespawn: false,
+        respawnHoldStartedAt: null,
+        timesRescued: 0
     }]));
     const knockbacks = new WeakMap();
     const isKnockedBack = (enemy) => knockbacks.has(enemy);
     const encounter = createBossEncounter(Object.values(players), { world: WORLD, moveEntity, damagePlayer, isKnockedBack });
-    let gems = [];
+    let collection = [];
     const monsters = [];
     const occultists = [];
     const bestiall_lizards = [];
@@ -229,13 +235,16 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
             circleRadius: circleRadius(player.autoAttackLevel),
             fireballs: player.fireballs,
             laserActive: player.laserActive,
-            laserAngles: player.laserAngles
+            laserAngles: player.laserAngles,
+            hasRespawn: player.hasRespawn,
+            respawnProgress: player.respawnHoldStartedAt === null ? 0 :
+                Math.min(1, (now - player.respawnHoldStartedAt) / RESPAWN_HOLD_TIME)
         }]));
         const chestStates = Object.fromEntries(chests.map(({ feature, holdStartedAt, opened }) => [
             feature.id,
             { opened, progress: holdStartedAt === null ? 0 : Math.min(1, (now - holdStartedAt) / CHEST_HOLD_TIME) }
         ]));
-        return { players: visiblePlayers, gems, monsters, occultists, chests: chestStates,
+        return { players: visiblePlayers, collection, monsters, occultists, chests: chestStates,
 				 occultistProjectiles, bestiall_lizards, ...encounter.snapshot(now, timeLeft),
 				 stationIds: Array.from(availableStations, (station) => station.id)};
     }
@@ -328,6 +337,26 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
         }
     }
 
+    function updateRespawn(now) {
+        const participants = Object.values(players);
+        for (const player of participants) {
+            if (player.hp > 0) continue;
+            const rescuer = participants.find((teammate) => teammate.hp > 0 && teammate.hasRespawn &&
+                Math.hypot(teammate.x - player.x, teammate.y - player.y) <= RESPAWN_RANGE);
+            if (!rescuer) {
+                player.respawnHoldStartedAt = null;
+                continue;
+            }
+
+            player.respawnHoldStartedAt ??= now;
+            if (now - player.respawnHoldStartedAt < RESPAWN_HOLD_TIME) continue;
+            player.hp = player.maxHp;
+            player.timesRescued++;
+            player.respawnHoldStartedAt = null;
+            rescuer.hasRespawn = false;
+        }
+    }
+
     function movePlayers(now, elapsedSeconds) {
         for (const player of Object.values(players)) {
             if (player.hp === 0) continue;
@@ -347,41 +376,49 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
                 levelUpAutoAttack(player);
             }
 
-            gems = gems.filter(gem => {
-				if (Math.hypot(player.x - gem.x, player.y - gem.y) < 35) {
-					gainExperience(player);
-					return false;
-				}
-				return true;
-			});
+            collection = collection.filter((item) => {
+                if (Math.hypot(player.x - item.x, player.y - item.y) >= 35) return true;
+                if (item.type === "gem") {
+                    if (player.characterLevel >= PLAYER_MAX_LEVEL) return true;
+                    gainExperience(player);
+                } else if (item.type === "heal") {
+                    if (player.hp >= player.maxHp) return true;
+                    player.hp++;
+                } else if (item.type === "respawn") {
+                    if (player.hasRespawn) return true;
+                    player.hasRespawn = true;
+                }
+                return false;
+            });
         }
     }
 	
-	function spawnMonster() {
+	function spawnMonster(now) {
 		const roll = Math.random();
 		let type, hps, speed;
+		const hpMultiplier = Math.min(1.5, 1 + Math.floor((now - gameStartTime) / 10000) * 0.04);
 
 		if (roll < 0.4) {
 			type = "goblin";
-			hps = 15;
-			speed = MONSTER_SPEED;
+			hps = 20;
+			speed = MONSTER_SPEED + 10;
 		} else if (roll < 0.6) {
 			type = "bestiallizard";
 			hps = 40;
-			speed = 70;
+			speed = MONSTER_SPEED - 40;
 		} else if (roll < 0.9) {
 			type = "occultist";
-			hps = 10;
-			speed = MONSTER_SPEED;
+			hps = 16;
+			speed = MONSTER_SPEED - 10;
 		} else {
 			type = "witch";
-			hps = 25;
+			hps = 24;
 			speed = MONSTER_SPEED;
 		}
 
 		const entity = {
 			x: 0, y: 0,
-			hps,
+			hps: Math.round(hps * hpMultiplier),
 			type,
 			speed,
 			lastAttack: 0
@@ -395,11 +432,12 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
 	}
 	function updateSpawning(now) {
 		const elapsed = (now - gameStartTime) / 1000;
-		const spawnInterval = Math.max(500, 2200 / Math.pow(1 + elapsed / 25, 1.4));
+		const spawnInterval = encounter.golems.length ? 1500 :
+			Math.max(1000, 2200 / Math.pow(1 + elapsed / 25, 1.2));
 
 		if (now - lastSpawnTime >= spawnInterval) {
 			lastSpawnTime = now;
-			spawnMonster();
+			spawnMonster(now);
 		}
 	}
 
@@ -437,7 +475,7 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
 			}
 			if (!target || distance <= MONSTER_STOP_DISTANCE) continue;
 
-			const step = Math.min(MONSTER_SPEED * elapsedSeconds, distance - MONSTER_STOP_DISTANCE);
+			const step = Math.min(m.speed * elapsedSeconds, distance - MONSTER_STOP_DISTANCE);
 			moveEntity(m,
 				(target.x - m.x) * step / distance,
 				(target.y - m.y) * step / distance,
@@ -459,7 +497,7 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
 			if (!target) continue;
 
 			if (distance > SAFETY_DISTANCE) {
-				const step = Math.min(MONSTER_SPEED * elapsedSeconds, distance - SAFETY_DISTANCE);
+				const step = Math.min(o.speed * elapsedSeconds, distance - SAFETY_DISTANCE);
 				moveEntity(o,
 					(target.x - o.x) * step / distance,
 					(target.y - o.y) * step / distance,
@@ -545,8 +583,10 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
 		});
 	}
 	
-	function dropGem(x, y) {
-		gems.push({ x, y, id: Date.now() + Math.random() });
+	function dropItem(x, y) {
+		const roll = Math.random();
+		const type = roll < 0.8 ? "gem" : roll < 0.95 ? "heal" : "respawn";
+		collection.push({ x, y, type });
 	}
 
     function damageAllMonsters(player, isHit) {
@@ -562,7 +602,7 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
                     player.score *= 2;
                 } else {
                     player.score++;
-                    dropGem(enemy.x, enemy.y);
+                    dropItem(enemy.x, enemy.y);
                 }
             }
         }
@@ -626,8 +666,8 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
 
     function finish(now, outcome) {
         stop();
-        const results = Object.values(players).map(({ name, score, autoAttackLevel, characterLevel }) => ({
-            name, score, timesRescued: 0, autoAttackLevel, characterLevel
+        const results = Object.values(players).map(({ name, score, timesRescued, autoAttackLevel, characterLevel }) => ({
+            name, score, timesRescued, autoAttackLevel, characterLevel
         }));
         const elapsedSeconds = Math.floor(Math.min(GAME_DURATION, now - gameStartTime) / 1000);
         emit("game_over", { players: results, maxLevel: PLAYER_MAX_LEVEL, elapsedSeconds, outcome });
@@ -656,6 +696,7 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
 		updateOccultistAttacks(now);
         encounter.update(now, timeLeft, elapsedSeconds);
         updateChests(now);
+        updateRespawn(now);
         updateAutoAttacks(now);
         if (encounter.isDefeated()) {
             finish(now, "Win");
@@ -676,7 +717,7 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
             if (player.autoAttackType === "laserbeam") addLaserDirection(player.laserAngles);
         }
 		lastSpawnTime = gameStartTime;
-		spawnMonster();
+		spawnMonster(gameStartTime);
         emit("game_start", {
             ...snapshot(gameStartTime), timeLeft, world: WORLD, terrain: TERRAIN, maxHp: PLAYER_MAX_HP
         });

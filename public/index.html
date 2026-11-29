@@ -10,6 +10,7 @@
 <body>
     <!-- The game room area -->
     <div id="game-room-area">
+        <button id="music-toggle" type="button" aria-pressed="false">Mute music</button>
 
         <!-- The game room start page -->
         <div id="game-room-start-page">
@@ -127,10 +128,11 @@
         <ul>
             <li>Create or join a room, choose a character, and both press Ready.</li>
             <li>Move with the arrow keys. Hold two adjacent arrows to move diagonally. Your character attacks automatically. Press <kbd>Space</kbd> to use its active skill, which has a 15-second cooldown after it ends.</li>
-            <li>Defeat monsters to score points and collect their gems for character XP. Pick up stations to raise your Auto Attack level.</li>
+            <li>Defeat monsters to score points. Gems give character XP and hearts heal one HP. Pick up stations to raise your Auto Attack level.</li>
+            <li>You can carry one revive token. Stay close to your downed teammate for 1.5 seconds to spend the token and restore them to full health.</li>
             <li>Leveling up restores one heart. Press <kbd>1</kbd>, <kbd>2</kbd>, or <kbd>3</kbd> to choose an upgrade. You can choose Auto Attack up to four times and Max Health up to five times.</li>
             <li>Stand together inside a chest's ring for one second to gain one character level each. Follow the teammate arrow or check the minimap to find each other.</li>
-            <li>Watch for the red ring at the center five seconds before the Golem arrives. Defeat it before time runs out. Landing the final hit doubles your score. Your team loses if both players fall or the Golem survives. Press <kbd>G</kbd> to toggle God Mode.</li>
+            <li>Each round lasts 3 minutes and 30 seconds. Watch for the red ring at the center five seconds before the Golem arrives for the final minute. Defeat it before time runs out. Landing the final hit doubles your score. Your team loses if both players fall or the Golem survives. Press <kbd>G</kbd> to toggle God Mode.</li>
         </ul>
         <form method="dialog">
             <button type="submit" autofocus>Got it</button>
@@ -140,12 +142,14 @@
     <!-- JavaScript files for the game room -->
     <script src="/socket.io/socket.io.js"></script>
     <script src="scripts/tab_session.js"></script>
-    <script src="scripts/match_room.js?v=3"></script>
+    <script src="scripts/music.js"></script>
+    <script src="scripts/match_room.js?v=4"></script>
     <script src="scripts/game_room.js"></script>
 
     <!-- Initialize the game room -->
     <script>
     $(function() {
+        Music.init(document.getElementById("music-toggle"));
         MatchRoom.init();
         // Initialize the game room functionalities
         GameRoom.init();

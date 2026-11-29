@@ -26,6 +26,7 @@ const MatchRoom = (function() {
         $("#match-game-page").hide();
         $("#match-game-frame").removeAttr("src");
         $("#game-room-content-page").show();
+        Music.play("room");
     }
 
     function showRoomList() {
@@ -144,6 +145,10 @@ const MatchRoom = (function() {
         });
         $("#leave-room-button, #return-to-rooms-button").on("click", () => send("leave_room"));
         $("#match-game-frame").on("load", connectGameFrame);
+        $("#music-toggle").on("click", (event) => {
+            if (!game || !event.originalEvent?.detail) return;
+            document.getElementById("match-game-frame").contentDocument?.activeElement?.focus();
+        });
         // Keyboard events in the outer page do not reach the game iframe.
         document.addEventListener("keydown", (event) => game?.handleActionKey(event));
 
@@ -163,11 +168,23 @@ const MatchRoom = (function() {
         socket.on("room_error", (message) => $("#room-message").text(message));
         socket.on("room_left", showRoomList);
         socket.on("game_loading", loadGame);
-        socket.on("game_start", (state) => game?.start(state, socket.id));
-        socket.on("game_state", (state) => game?.update(state));
+        socket.on("game_start", (state) => {
+            if (!game) return;
+            game.start(state, socket.id);
+            Music.play("battle");
+        });
+        socket.on("game_state", (state) => {
+            if (!game) return;
+            game.update(state);
+            if (state.boss_golem?.length) Music.play("boss");
+        });
         socket.on("upgrade_applied", (applied) => game?.showUpgradeFeedback(applied));
         socket.on("time_update", (seconds) => game?.setTime(seconds));
-        socket.on("game_over", (result) => game?.finish(result));
+        socket.on("game_over", (result) => {
+            if (!game) return;
+            game.finish(result);
+            Music.play(result.outcome === "Win" ? "victory" : "defeat");
+        });
         socket.on("game_cancelled", (message) => {
             closeGame();
             $("#room-message").text(message);

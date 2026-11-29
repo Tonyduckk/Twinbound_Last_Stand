@@ -57,8 +57,11 @@
             padding: clamp(4px, .65cqw, 9px);
         }
         .player-status.local-player { border-color: var(--player-color); }
+        .player-identity { display: flex; align-items: center; justify-content: center; gap: 4px; }
+        .respawn-icon { width: clamp(12px, 1.55cqw, 20px); height: auto; }
         .player-name {
             display: block;
+            min-width: 0;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -284,7 +287,10 @@
         <div id="hud" hidden>
             <div id="ui">
                 <div class="player-status">
-                    <span class="player-name"></span>
+                    <div class="player-identity">
+                        <span class="player-name"></span>
+                        <img class="respawn-icon" src="images/respawn.png" alt="Revive token" hidden>
+                    </div>
                     <div class="player-hearts" role="img"></div>
                     <div class="player-experience">
                         <div class="experience-label">
@@ -312,7 +318,10 @@
                     </div>
                 </div>
                 <div class="player-status">
-                    <span class="player-name"></span>
+                    <div class="player-identity">
+                        <span class="player-name"></span>
+                        <img class="respawn-icon" src="images/respawn.png" alt="Revive token" hidden>
+                    </div>
                     <div class="player-hearts" role="img"></div>
                     <div class="player-experience">
                         <div class="experience-label">
@@ -374,7 +383,7 @@
     <script src="scripts/bounding_box.js"></script>
     <script src="scripts/sprite.js"></script>
     <script src="scripts/player.js"></script>
-    <script src="scripts/gem.js"></script>
+    <script src="scripts/collection.js"></script>
     <script src="scripts/monster.js"></script>
     <script src="scripts/skill.js"></script>
     <script src="scripts/fireball.js"></script>
