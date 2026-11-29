@@ -1,6 +1,6 @@
-# COMP4021 Project Skeleton
+# Twinbound: Last Stand
 
-以 Lab 5 作為註冊／登入入口，登入後進入 Match Room，再開啟 HW6e 的多人版 Gem Rush。
+Twinbound: Last Stand 是雙人合作生存遊戲。玩家登入後可以在 Match Room 建立或加入房間。
 
 ## 啟動
 
@@ -13,13 +13,12 @@ npm start
 瀏覽 http://localhost:8000，先 Register 建立帳號，再 Sign In 進入 Match Room。
 登入後可在即時房間列表建立或點擊加入房間，每房最多兩個不同帳號。可在同一瀏覽器開兩個新分頁，各自登入一個帳號。
 兩人都按 Ready 後會進入遊戲畫面。等兩邊都載入完成，伺服器便會開始同一局並同步世界狀態。
-登入後可開啟 http://localhost:8000/game/ 遊玩原有單人版 Gem Rush。
 `data/users.json` 初始為空，與 labs 的帳號資料獨立。
 可用環境變數 `PORT` 更改連接埠。
 
 ## 結構及修改
 
-- `game_server.js`：沿用 Lab 5 的 Express、Argon2、session 和四個登入相關 API；新增 `/game/` 登入檢查，檔案路徑改為相對於 server 檔案。
+- `game_server.js` 管理 Express 路由、Argon2 密碼驗證、分頁 session，以及需要登入才能存取的遊戲頁面和資源。
 - `match_rooms.js`：透過 Socket.IO 管理房間、Ready 狀態和每局遊戲的開始及結束。
 - `multiplayer_match.js` 計算各房間的掉落物、復活、怪物、技能和 3 分 30 秒計時。
 - `public/`：登入及 session 驗證成功後顯示 Match Room，並連線接收房間狀態。jQuery 使用 Lab 3 的本地版本。
