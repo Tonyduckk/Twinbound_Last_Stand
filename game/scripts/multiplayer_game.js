@@ -7,7 +7,9 @@ window.MultiplayerGame = (function() {
     teammateArrow.src = "images/skill32x32.png";
     // Existing arrow tile, facing left in the sprite sheet.
     const arrowFrame = { x: 512, y: 352, size: 32 };
-    const gemSprite = Gem(ctx, 427, 350, "green");
+    const itemSprites = {
+        gem: Collection(ctx, "gem"), heal: Collection(ctx, "heal"), respawn: Collection(ctx, "respawn")
+    };
     const monsterSprite = Monster(ctx, 200, 400, "goblin");
 	const occultistSprite = Monster(ctx, 300, 300, "occultist");
 	const bestial_lizardSprite = Monster(ctx, 300, 300, "bestial_lizard");
@@ -20,6 +22,7 @@ window.MultiplayerGame = (function() {
     const playerPanels = Array.from(document.querySelectorAll(".player-status"), (card) => ({
         card,
         name: card.querySelector(".player-name"),
+        respawnIcon: card.querySelector(".respawn-icon"),
         hearts: card.querySelector(".player-hearts"),
         characterLevel: card.querySelector(".character-level"),
         xpText: card.querySelector(".experience-value"),
@@ -268,6 +271,10 @@ window.MultiplayerGame = (function() {
         }
         bossMapKey.hidden = !(boss || bossLanding);
         const localPlayer = state.players[myId];
+        if (previous?.[myId]?.hp === 0 && localPlayer.hp > 0) {
+            lastDirection = 0;
+            sendDirection();
+        }
         const offer = localPlayer.upgradeOffer;
         if (previous?.[myId]?.upgradeOffer?.level !== offer?.level) renderUpgradeOffer(offer);
         if (pendingUpgrade && pendingUpgrade.level !== offer?.level) {
@@ -288,6 +295,7 @@ window.MultiplayerGame = (function() {
             if (previous?.[id]?.hp !== player.hp || previous?.[id]?.maxHp !== player.maxHp) {
                 renderHealth(hearts, player);
             }
+            if (previous?.[id]?.hasRespawn !== player.hasRespawn) panel.respawnIcon.hidden = !player.hasRespawn;
             if (previous?.[id]?.characterLevel !== player.characterLevel || previous?.[id]?.xp !== player.xp) {
                 renderExperience(panel, player);
             }
@@ -374,8 +382,8 @@ window.MultiplayerGame = (function() {
         ctx.restore();
     }
 
-    function drawFrame(now) {
-        const { players, gems, monsters, occultists, bestiall_lizards, occultistProjectiles, chests } = state;
+    function drawScene(now) {
+        const { players, collection, monsters, occultists, bestiall_lizards, occultistProjectiles, chests } = state;
         const localPlayer = players[myId];
         const cameraX = Math.max(0, Math.min(world.width - canvas.width, localPlayer.x - canvas.width / 2));
         const cameraY = Math.max(0, Math.min(world.height - canvas.height, localPlayer.y - canvas.height / 2));
@@ -385,13 +393,7 @@ window.MultiplayerGame = (function() {
 
         arena.draw(cameraX, cameraY, chests);
 
-		if (gems) {
-			for (const gem of gems) {
-				gemSprite.setXY(gem.x, gem.y);
-				gemSprite.update(now);
-				gemSprite.draw();
-			}
-		}
+        for (const item of collection) itemSprites[item.type].setXY(item.x, item.y).update(now).draw();
         if (monsters) {
 			for (const m of monsters) {
 				monsterSprite.setXY(m.x, m.y);
@@ -433,6 +435,15 @@ window.MultiplayerGame = (function() {
         ctx.font = "12px Arial";
         for (const [id, player] of Object.entries(players)) {
             const character = gameCharacters[id];
+            if (player.respawnProgress > 0) {
+                ctx.save();
+                ctx.strokeStyle = "#ffd166";
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(player.x, player.y, 40, -Math.PI / 2, -Math.PI / 2 + player.respawnProgress * Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
             if (player.circleActive) {
                 skill.setScale(4.5 * player.circleRadius / 75);
                 skill.setXY(player.x, player.y);
@@ -488,6 +499,10 @@ window.MultiplayerGame = (function() {
         }
         ctx.restore();
         arena.drawMinimap(visiblePlayers, playerColors, chests, state.bossLanding ?? state.boss_golem[0]);
+    }
+
+    function drawFrame(now) {
+        drawScene(now);
         animationFrame = requestAnimationFrame(drawFrame);
     }
 
@@ -503,9 +518,15 @@ window.MultiplayerGame = (function() {
         upgradeFeedback.hidden = true;
     }
 
-    function finish({ players, maxLevel, elapsedSeconds, outcome }) {
+    function finish({ players, maxLevel, elapsedSeconds, outcome, reason }) {
         stop();
+        if (state) drawScene(performance.now());
         $("#match-outcome").text(outcome).attr("data-outcome", outcome);
+        const lossReason = {
+            "time-expired": "Time ran out before the Golem was defeated.",
+            "team-down": "Both players were knocked out."
+        }[reason];
+        $("#match-reason").text(lossReason ?? "").prop("hidden", !lossReason);
         $("#match-duration").text(formatTime(elapsedSeconds));
         const scores = $("#final-scores").empty();
         for (const player of players) {

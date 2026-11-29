@@ -273,7 +273,29 @@ form button {
     border: 0;
 }
 
+#music-toggle {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    z-index: 1;
+    padding: 8px 12px;
+    border: 1px solid #223e33;
+    border-radius: 8px;
+    background: #223e33;
+    color: white;
+    font-size: .875rem;
+}
+
+#music-toggle[aria-pressed="true"] {
+    background: #f1f5f2;
+    color: #223e33;
+}
+
 @media (max-width: 480px) {
+    .match-room-shell {
+        padding-top: 52px;
+    }
+
     #match-room-panel {
         padding: 16px;
     }
@@ -281,4 +303,8 @@ form button {
     .match-room-actions {
         flex-direction: column;
     }
+}
+
+@media (max-width: 300px) {
+    #music-toggle { padding-inline: 8px; }
 }
