@@ -213,7 +213,7 @@ form button {
 #character-intro p { margin: 0; }
 #character-intro p + p { margin-top: 5px; }
 
-#how-to-play-button {
+.how-to-play-button {
     position: fixed;
     right: max(16px, env(safe-area-inset-right));
     bottom: max(16px, env(safe-area-inset-bottom));

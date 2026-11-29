@@ -19,6 +19,8 @@ Open the game in your browser. The default port is 8000, which you can change wi
 
 To test both players on one computer, open two browser tabs and sign in with a different account in each tab. Each room holds two accounts.
 
+Select **How to Play** on the home page or in the Match Room to open the in-game guide.
+
 ## Controls
 
 | Control | Action |
@@ -102,7 +104,7 @@ God Mode grants invulnerability and adds to your current damage, movement speed,
 
 ## Match results
 
-The results screen shows the outcome, elapsed time, each player's score, how many times each player was revived, and both levels. On defeat, it shows whether the team was knocked out or time ran out.
+The results screen ranks players by score, with equal scores sharing a rank. It also shows the outcome, elapsed time, how many times each player was revived, and both levels. On defeat, it shows whether the team was knocked out or time ran out.
 
 - **Back to Match Room** keeps you with your teammate so you can change characters or ready up together again.
 - **Return to Rooms** leaves the current room. Leaving during an active round cancels it for both players.

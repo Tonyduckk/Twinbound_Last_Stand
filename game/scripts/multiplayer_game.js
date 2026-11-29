@@ -529,8 +529,12 @@ window.MultiplayerGame = (function() {
         $("#match-reason").text(lossReason ?? "").prop("hidden", !lossReason);
         $("#match-duration").text(formatTime(elapsedSeconds));
         const scores = $("#final-scores").empty();
-        for (const player of players) {
+        const rankedPlayers = [...players].sort((first, second) => second.score - first.score);
+        let rank = 1;
+        for (const [index, player] of rankedPlayers.entries()) {
+            if (player.score !== rankedPlayers[index - 1]?.score) rank = index + 1;
             const row = $("<tr>").appendTo(scores);
+            $("<td>").text(rank).appendTo(row);
             $("<th>", { scope: "row" }).text(player.name).appendTo(row);
             const level = player.characterLevel === maxLevel ? "MAX" : player.characterLevel;
             for (const value of [player.score, player.timesRescued, player.autoAttackLevel, level]) {
