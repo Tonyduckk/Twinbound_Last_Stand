@@ -7,7 +7,7 @@ const { circleRadius, addLaserDirection, laserHitTest } = require("./attack_geom
 const GAME_DURATION = 210000;
 const UPDATE_INTERVAL = 10;
 const ATTACK_TICK_INTERVAL = 100;
-const AUTO_ATTACK_COOLDOWN = 2000;
+const AUTO_ATTACK_COOLDOWN = 1500;
 const MOVE_SPEED = 360;
 const MONSTER_SPEED = 120;
 const DIAGONAL = Math.SQRT1_2;
@@ -25,6 +25,7 @@ const MONSTER_STOP_DISTANCE = PLAYER_RADIUS + MONSTER_RADIUS;
 const MUD_SLOW_PERCENT = 50;
 const MUD_SPEED_MULTIPLIER = 1 - MUD_SLOW_PERCENT / 100;
 const FIREBALL_STEP = 18;
+const FIREBALL_RANGE = 225;
 const CHEST_HOLD_TIME = 1000;
 const GOD_MODE_SPEED_BONUS = 720;
 const GOD_MODE_DAMAGE_BONUS = 9;
@@ -608,15 +609,16 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
         }
     }
 
-    function updateFireballs(player, now) {
+    function updateFireballs(player) {
         player.fireballs = player.fireballs.filter((fireball) => {
-            fireball.x += fireball.dx * FIREBALL_STEP;
-            fireball.y += fireball.dy * FIREBALL_STEP;
-            fireball.distance += FIREBALL_STEP;
+            const step = Math.min(FIREBALL_STEP, FIREBALL_RANGE - fireball.distance);
+            fireball.x += fireball.dx * step;
+            fireball.y += fireball.dy * step;
+            fireball.distance += step;
 
             damageAllMonsters(player, (enemy) =>
                 Math.hypot(fireball.x - enemy.x, fireball.y - enemy.y) < 60 + (enemy.radius ?? 0));
-            return now - fireball.createdAt < 800 && fireball.distance < fireball.maxDistance;
+            return fireball.distance < FIREBALL_RANGE;
         });
     }
 
@@ -645,7 +647,7 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
                         const angle = heading + (index - (level - 1) / 2) * 0.3;
                         player.fireballs.push({
                             x: player.x, y: player.y, dx: Math.cos(angle), dy: Math.sin(angle),
-                            distance: 0, maxDistance: 150, createdAt: now
+                            distance: 0
                         });
                     }
                 }
@@ -655,7 +657,7 @@ function createMultiplayerMatch(lobbyPlayers, emit, onFinish) {
                 damageAllMonsters(player, (enemy) =>
                     Math.hypot(player.x - enemy.x, player.y - enemy.y) < radius + (enemy.radius ?? 0));
             }
-            if (player.autoAttackType === "fireball") updateFireballs(player, now);
+            if (player.autoAttackType === "fireball") updateFireballs(player);
         }
     }
 
